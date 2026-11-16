@@ -28,6 +28,11 @@ export function handleFetchOpsTenants(params: ScopeParams & { keyword?: string; 
   console.log('fetch tenants', params);
 }
 
+// ACTION: 搜索租户（名称 / 编码 / 行业 / 负责人 / 拼音模糊匹配，用于各页租户选择器）[GET] /api/platform/agent-observability/tenants/search
+export function handleSearchTenants(params: { keyword: string; appId?: string; limit: number }) {
+  console.log('search tenants', params);
+}
+
 // ACTION: 获取租户详情（已开通应用、成本与风险）[GET] /api/platform/agent-observability/tenants/{tenantId}
 export function handleFetchOpsTenantDetail(params: ScopeParams & { tenantId: string }) {
   console.log('fetch tenant detail', params);

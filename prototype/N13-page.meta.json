@@ -448,6 +448,16 @@
       "responseShape": "array"
     },
     {
+      "handler": "handleSearchTenants",
+      "description": "搜索租户（名称 / 编码 / 行业 / 负责人 / 拼音模糊匹配，用于各页租户选择器）",
+      "endpoint": {
+        "method": "GET",
+        "path": "/api/platform/agent-observability/tenants/search"
+      },
+      "requestFrom": "param",
+      "responseShape": "array"
+    },
+    {
       "handler": "handleFetchOpsTenantDetail",
       "description": "获取租户详情（已开通应用、成本与风险）",
       "endpoint": {
@@ -816,6 +826,5 @@
     "langfuse": "http://172.25.171.180:3001",
     "agentBackend": "agent-backend /api/platform/agent-observability/*"
   },
-  "rulesDocument": "document/N13智能体运营规则说明.md",
-  "evaluatorChecklist": "document/N13评分标准清单.md"
+  "prdDocument": "document/N13智能体运营产品需求文档（PRD）.md"
 }

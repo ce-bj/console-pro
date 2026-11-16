@@ -32,6 +32,7 @@ import {
 import { useViewer } from './viewer';
 import type { AttributionL1, BadCaseItem, BadCaseStatus, EvalMetricResult, TraceRecord } from './opsTypes';
 import type { KnowledgeGapResolution, RiskLevel, RiskReviewStatus, RiskSourceSignal, RootCause } from './types';
+import { TenantPicker } from './opsPickers';
 
 const ROOT_TO_ATTRIBUTION: Record<RootCause, AttributionL1> = {
   knowledge_base: '知识库', prompt: 'Prompt', model: '模型', tool: '工具', business_config: '业务配置', operator: '业务配置',
@@ -92,12 +93,13 @@ export function BadCasePage() {
   const [status, setStatus] = useState<BadCaseStatus | 'all'>('all');
   const [tagLevel1, setTagLevel1] = useState<AttributionL1 | 'all'>('all');
   const [keyword, setKeyword] = useState('');
+  const [tenantFilter, setTenantFilter] = useState<string | null>(null);
   const [cases, setCases] = useState<BadCaseItem[]>(mockBadCasesData);
   const scoped = cases.filter((item) => !tenantScope || tenantScope.includes(item.tenantId));
-  const rows = scoped.filter((item) => (appId === 'all' || item.appId === appId) && (status === 'all' || item.status === status) && (tagLevel1 === 'all' || item.tag.level1 === tagLevel1) && (!keyword.trim() || [item.input, item.expectedOutput, item.caseId].some((value) => value.includes(keyword.trim()))));
+  const rows = scoped.filter((item) => (!tenantFilter || item.tenantId === tenantFilter) && (appId === 'all' || item.appId === appId) && (status === 'all' || item.status === status) && (tagLevel1 === 'all' || item.tag.level1 === tagLevel1) && (!keyword.trim() || [item.input, item.expectedOutput, item.caseId].some((value) => value.includes(keyword.trim()))));
 
   function refetch() {
-    handleFetchBadCases({ range: viewer.range, tenantId: tenantScope?.[0], appId: appId === 'all' ? undefined : appId, status, tagLevel1: tagLevel1 === 'all' ? undefined : tagLevel1, keyword: keyword || undefined });
+    handleFetchBadCases({ range: viewer.range, tenantId: tenantScope?.[0] ?? tenantFilter ?? undefined, appId: appId === 'all' ? undefined : appId, status, tagLevel1: tagLevel1 === 'all' ? undefined : tagLevel1, keyword: keyword || undefined });
   }
 
   function updateStatus(caseId: string, next: BadCaseStatus) {
@@ -121,6 +123,7 @@ export function BadCasePage() {
       <SectionCard
         title={`Bad case（${rows.length}）`}
         actions={<>
+          {isPlatform && <TenantPicker value={tenantFilter} className="w-44" onChange={(value) => { setTenantFilter(value); refetch(); }} />}
           <Select value={appId} onValueChange={(value) => { setAppId(value); refetch(); }}><SelectTrigger className="h-8 w-36 bg-white text-xs"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="all">全部应用</SelectItem>{mockOpsAppsData.map((app) => <SelectItem key={app.appId} value={app.appId}>{app.appName}</SelectItem>)}</SelectContent></Select>
           <Select value={status} onValueChange={(value) => { setStatus(value as BadCaseStatus | 'all'); refetch(); }}><SelectTrigger className="h-8 w-28 bg-white text-xs"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="all">全部状态</SelectItem>{(Object.keys(BAD_CASE_STATUS_CONFIG) as BadCaseStatus[]).map((item) => <SelectItem key={item} value={item}>{BAD_CASE_STATUS_CONFIG[item].label}</SelectItem>)}</SelectContent></Select>
           <Select value={tagLevel1} onValueChange={(value) => { setTagLevel1(value as AttributionL1 | 'all'); refetch(); }}><SelectTrigger className="h-8 w-28 bg-white text-xs"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="all">全部归因</SelectItem>{(Object.keys(ATTRIBUTION_TAXONOMY) as AttributionL1[]).map((item) => <SelectItem key={item} value={item}>{item}</SelectItem>)}</SelectContent></Select>

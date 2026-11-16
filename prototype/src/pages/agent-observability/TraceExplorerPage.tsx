@@ -14,6 +14,7 @@ import {
   FeedbackTag, PageHeader, SectionCard, SpanStatusBadge, fmtCny, fmtInt, fmtMs, fmtScore, fmtTokens, sessionPath, tracePathV2,
 } from './opsUi';
 import { useViewer } from './viewer';
+import { TenantPicker } from './opsPickers';
 
 const PAGE_SIZE = 20;
 
@@ -60,7 +61,7 @@ export function TraceExplorer({ appId: fixedAppId, agentId: fixedAgentId, fixedT
       <div className="flex flex-wrap items-center justify-between gap-3">
         <TabsList><TabsTrigger value="traces">Trace（{traces.length}）</TabsTrigger><TabsTrigger value="sessions">会话（{sessions.length}）</TabsTrigger></TabsList>
         <div className="flex flex-wrap items-center gap-2">
-          {isPlatform && !fixedTenantId && <Select value={tenantId} onValueChange={update(setTenantId)}><SelectTrigger className="h-8 w-32 bg-white text-xs"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="all">全部租户</SelectItem>{mockOpsTenantsData.map((tenant) => <SelectItem key={tenant.tenantId} value={tenant.tenantId}>{tenant.tenantName}</SelectItem>)}</SelectContent></Select>}
+          {isPlatform && !fixedTenantId && <TenantPicker value={tenantId === 'all' ? null : tenantId} className="w-44" onChange={(value) => update(setTenantId)(value ?? 'all')} />}
           {!fixedAppId && <Select value={appId} onValueChange={(value) => { setAppId(value); setAgentId('all'); setPage(1); refetch(); }}><SelectTrigger className="h-8 w-36 bg-white text-xs"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="all">全部应用</SelectItem>{appOptions.map((app) => <SelectItem key={app.appId} value={app.appId}>{app.appName}</SelectItem>)}</SelectContent></Select>}
           {!fixedAgentId && agentOptions.length > 0 && <Select value={agentId} onValueChange={update(setAgentId)}><SelectTrigger className="h-8 w-40 bg-white text-xs"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="all">全部智能体</SelectItem>{agentOptions.map((agent) => <SelectItem key={agent.agentId} value={agent.agentId}>{agent.agentName}</SelectItem>)}</SelectContent></Select>}
           <Select value={status} onValueChange={update(setStatus)}><SelectTrigger className="h-8 w-28 bg-white text-xs"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="all">全部状态</SelectItem><SelectItem value="ok">成功</SelectItem><SelectItem value="error">异常</SelectItem><SelectItem value="timeout">超时</SelectItem><SelectItem value="risk">有风险</SelectItem></SelectContent></Select>

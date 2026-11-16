@@ -12,6 +12,7 @@ import { mockTraceRecordsData } from './opsTraces';
 import { RANGE_LABEL } from './opsSelectors';
 import { TENANT_VIEW_RULES, ViewerProvider, useViewer } from './viewer';
 import type { RangeKey } from './opsTypes';
+import { TenantPicker } from './opsPickers';
 
 interface NavItem { to: string; label: string; end?: boolean; platformOnly?: boolean; count?: (tenantScope: string[] | null) => number }
 
@@ -49,18 +50,19 @@ const NAV_GROUPS: Array<{ group: string; items: NavItem[] }> = [
 function ViewerBar() {
   const { viewer, setViewer, isPlatform } = useViewer();
   const [rulesOpen, setRulesOpen] = useState(false);
-  const viewerValue = isPlatform ? 'platform' : viewer.tenantId;
   return (
     <>
       <div className="flex flex-wrap items-center gap-2">
         <span className="text-xs text-slate-500">查看视角</span>
-        <Select value={viewerValue} onValueChange={(value) => setViewer(value === 'platform' ? { role: 'platform' } : { role: 'tenant', tenantId: value })}>
-          <SelectTrigger className="h-8 w-48 bg-white text-xs"><SelectValue /></SelectTrigger>
-          <SelectContent>
-            <SelectItem value="platform">平台管理员（全部租户）</SelectItem>
-            {mockOpsTenantsData.map((tenant) => <SelectItem key={tenant.tenantId} value={tenant.tenantId}>租户视角 · {tenant.tenantName}</SelectItem>)}
-          </SelectContent>
-        </Select>
+        <TenantPicker
+          value={isPlatform ? null : viewer.tenantId}
+          allLabel="平台管理员（全部租户）"
+          showAllCount={false}
+          optionPrefix="租户视角 · "
+          placeholder="搜索租户，切换到租户视角预览"
+          className="w-56"
+          onChange={(value) => setViewer(value ? { role: 'tenant', tenantId: value } : { role: 'platform' })}
+        />
         <Select value={viewer.range} onValueChange={(value) => setViewer({ range: value as RangeKey })}>
           <SelectTrigger className="h-8 w-28 bg-white text-xs"><SelectValue /></SelectTrigger>
           <SelectContent>{(Object.keys(RANGE_LABEL) as RangeKey[]).map((key) => <SelectItem key={key} value={key}>{RANGE_LABEL[key]}</SelectItem>)}</SelectContent>

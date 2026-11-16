@@ -23,6 +23,7 @@ import { KpiGrid, KpiTile, OPS_BASE, PageHeader, SectionCard, useTabParam } from
 import { useViewer } from './viewer';
 import type { AlertEventItem, AlertEventState, AlertRuleItem, AlertScopeKind } from './opsTypes';
 import type { RiskLevel } from './types';
+import { TenantPicker, usePaged } from './opsPickers';
 
 const EVENT_STATE_CONFIG: Record<AlertEventState, { label: string; cls: string }> = {
   open: { label: '待处理', cls: 'border-rose-200 bg-rose-50 text-rose-700' },
@@ -78,12 +79,19 @@ export default function AlertsPage() {
     if (focusEvent) document.getElementById(`event-${focusEvent}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
   }, [focusEvent]);
 
+  const [eventTenant, setEventTenant] = useState<string | null>(null);
   const ruleLevel = (ruleId: string) => rules.find((rule) => rule.ruleId === ruleId)?.severity ?? 'medium';
   const visibleRules = rules.filter((rule) => (isPlatform || (rule.tenantId !== null && tenantScope?.includes(rule.tenantId))) && (scopeFilter === 'all' || rule.scope === scopeFilter) && (levelFilter === 'all' || rule.severity === levelFilter));
   const visibleEvents = events.filter((event) => (isPlatform || (event.tenantId !== null && tenantScope?.includes(event.tenantId)))
+    && (!eventTenant || event.tenantId === eventTenant)
     && (eventFilter === 'all' || (eventFilter === 'unrecovered' ? event.status !== 'recovered' : event.status === eventFilter))
     && (levelFilter === 'all' || ruleLevel(event.ruleId) === levelFilter));
   const visibleChannels = channels.filter((channel) => isPlatform || (channel.tenantId !== null && tenantScope?.includes(channel.tenantId)));
+  // 平台视角渠道按归属筛选：全部 / 仅平台渠道 / 某租户的渠道
+  const [channelOwner, setChannelOwner] = useState<string | null>(null);
+  const listedChannels = channelOwner === null ? visibleChannels : visibleChannels.filter((channel) => (channelOwner === 'platform' ? channel.tenantId === null : channel.tenantId === channelOwner));
+  // PAGINATION: page,pageSize
+  const { rows: pagedChannels, pager: channelPager } = usePaged(listedChannels, 10, channelOwner ?? 'all');
   const scopeOptions: AlertScopeKind[] = isPlatform ? ['platform', 'tenant', 'app', 'agent', 'tool', 'model'] : ['tenant', 'app', 'agent'];
   const tenantApps = mockOpsAppsData.filter((app) => !tenantScope || mockOpsTenantsData.some((tenant) => tenantScope.includes(tenant.tenantId) && tenant.appIds.includes(app.appId)));
   const preview = notifySummary(form.severity, isPlatform ? (form.scope === 'tenant' ? form.tenantId : null) : defaultTenant, policies, channels, !isPlatform);
@@ -133,7 +141,7 @@ export default function AlertsPage() {
         </div>
 
         <TabsContent value="events">
-          <SectionCard title={`告警事件（${visibleEvents.length}）`} actions={<Select value={eventFilter} onValueChange={(value) => { setEventFilter(value as AlertEventState | 'unrecovered' | 'all'); handleFetchOpsAlerts({ tenantId: defaultTenant ?? undefined, scope: scopeFilter, eventStatus: value }); }}><SelectTrigger className="h-8 w-28 bg-white text-xs"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="all">全部事件</SelectItem><SelectItem value="unrecovered">未恢复</SelectItem>{(Object.keys(EVENT_STATE_CONFIG) as AlertEventState[]).map((state) => <SelectItem key={state} value={state}>{EVENT_STATE_CONFIG[state].label}</SelectItem>)}</SelectContent></Select>} bodyClassName="p-0">
+          <SectionCard title={`告警事件（${visibleEvents.length}）`} actions={<div className="flex flex-wrap items-center gap-2">{isPlatform && <TenantPicker value={eventTenant} className="w-44" onChange={(value) => { setEventTenant(value); handleFetchOpsAlerts({ tenantId: value ?? undefined, scope: scopeFilter, eventStatus: eventFilter }); }} />}<Select value={eventFilter} onValueChange={(value) => { setEventFilter(value as AlertEventState | 'unrecovered' | 'all'); handleFetchOpsAlerts({ tenantId: defaultTenant ?? undefined, scope: scopeFilter, eventStatus: value }); }}><SelectTrigger className="h-8 w-28 bg-white text-xs"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="all">全部事件</SelectItem><SelectItem value="unrecovered">未恢复</SelectItem>{(Object.keys(EVENT_STATE_CONFIG) as AlertEventState[]).map((state) => <SelectItem key={state} value={state}>{EVENT_STATE_CONFIG[state].label}</SelectItem>)}</SelectContent></Select></div>} bodyClassName="p-0">
             <div className="overflow-x-auto"><Table className="min-w-[1280px]">
               <TableHeader><TableRow><TableHead>级别 / 状态</TableHead><TableHead>规则 / 事件</TableHead><TableHead>范围</TableHead><TableHead>实际值 / 阈值</TableHead><TableHead className="min-w-[240px]">通知记录</TableHead><TableHead>触发 / 恢复</TableHead><TableHead className="text-right">命中 Trace</TableHead><TableHead className="text-right">处理</TableHead></TableRow></TableHeader>
               <TableBody>{visibleEvents.length === 0 ? <TableRow><TableCell colSpan={8} className="py-10 text-center text-slate-400">暂无告警事件</TableCell></TableRow> : visibleEvents.map((event) => {
@@ -194,16 +202,16 @@ export default function AlertsPage() {
             </Table></div>
             <div className="border-t border-slate-100 px-4 py-3 text-xs text-slate-500">同一规则 10 分钟内重复触发合并为一条事件；事件恢复时向原渠道发送恢复通知；租户范围的事件同时发送给该租户自己的接收渠道。</div>
           </SectionCard>
-          <SectionCard title="接收渠道" description="企业微信使用群机器人 Webhook；邮件支持个人地址或邮件组" actions={<Button size="sm" variant="outline" onClick={() => setChannelDialog(true)}>新增渠道</Button>} bodyClassName="p-0">
+          <SectionCard title="接收渠道" description="企业微信使用群机器人 Webhook；邮件支持个人地址或邮件组" actions={<div className="flex flex-wrap items-center gap-2">{isPlatform && <TenantPicker value={channelOwner === 'platform' ? null : channelOwner} allLabel="全部归属" className="w-44" onChange={setChannelOwner} />}{isPlatform && <Button size="sm" variant={channelOwner === 'platform' ? 'default' : 'outline'} className="h-8 text-xs" onClick={() => setChannelOwner(channelOwner === 'platform' ? null : 'platform')}>仅平台渠道</Button>}<Button size="sm" variant="outline" onClick={() => setChannelDialog(true)}>新增渠道</Button></div>} bodyClassName="p-0">
             <Table><TableHeader><TableRow><TableHead>启用</TableHead><TableHead>渠道</TableHead><TableHead>地址</TableHead>{isPlatform && <TableHead>归属</TableHead>}<TableHead className="text-right">操作</TableHead></TableRow></TableHeader>
-              <TableBody>{visibleChannels.map((channel) => <TableRow key={channel.channelId}>
+              <TableBody>{pagedChannels.map((channel) => <TableRow key={channel.channelId}>
                 <TableCell><Switch checked={channel.enabled} onCheckedChange={(value) => setChannels((current) => current.map((item) => (item.channelId === channel.channelId ? { ...item, enabled: value } : item)))} /></TableCell>
                 <TableCell className="font-medium">{channel.channelName}</TableCell>
                 <TableCell className="max-w-[360px] truncate font-mono text-xs text-slate-500">{channel.target}</TableCell>
                 {isPlatform && <TableCell className="text-xs">{channel.tenantId ? `租户 · ${tenantName(channel.tenantId)}` : '平台'}</TableCell>}
                 <TableCell className="text-right"><Button size="sm" variant="outline" onClick={() => handleTestNotifyChannel(channel.channelId)}>发送测试</Button></TableCell>
               </TableRow>)}</TableBody>
-            </Table>
+            </Table>{channelPager}
           </SectionCard>
         </TabsContent>
       </Tabs>
@@ -214,7 +222,7 @@ export default function AlertsPage() {
           <div className="grid gap-3 sm:grid-cols-2">
             <div className="sm:col-span-2"><div className="mb-1 text-xs text-slate-500">规则名称</div><Input value={form.ruleName} onChange={(event) => setForm({ ...form, ruleName: event.target.value })} placeholder="如：智能客服PRO 点踩率" /></div>
             <div><div className="mb-1 text-xs text-slate-500">作用范围</div><Select value={form.scope} onValueChange={(value) => setForm({ ...form, scope: value as AlertScopeKind })}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent>{scopeOptions.map((scope) => <SelectItem key={scope} value={scope}>{ALERT_SCOPE_CONFIG[scope].label}</SelectItem>)}</SelectContent></Select></div>
-            {isPlatform && form.scope === 'tenant' && <div><div className="mb-1 text-xs text-slate-500">租户</div><Select value={form.tenantId ?? ''} onValueChange={(value) => setForm({ ...form, tenantId: value })}><SelectTrigger><SelectValue placeholder="选择租户" /></SelectTrigger><SelectContent>{mockOpsTenantsData.map((tenant) => <SelectItem key={tenant.tenantId} value={tenant.tenantId}>{tenant.tenantName}</SelectItem>)}</SelectContent></Select></div>}
+            {isPlatform && form.scope === 'tenant' && <div><div className="mb-1 text-xs text-slate-500">租户</div><TenantPicker value={form.tenantId} allowAll={false} className="w-full h-9" onChange={(value) => setForm({ ...form, tenantId: value })} /></div>}
             {(form.scope === 'app' || form.scope === 'agent' || form.scope === 'tool') && <div><div className="mb-1 text-xs text-slate-500">应用</div><Select value={form.appId ?? ''} onValueChange={(value) => setForm({ ...form, appId: value, agentId: null })}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent>{tenantApps.map((app) => <SelectItem key={app.appId} value={app.appId}>{app.appName}</SelectItem>)}</SelectContent></Select></div>}
             {(form.scope === 'agent' || form.scope === 'tool') && form.appId && <div><div className="mb-1 text-xs text-slate-500">智能体</div><Select value={form.agentId ?? ''} onValueChange={(value) => setForm({ ...form, agentId: value })}><SelectTrigger><SelectValue placeholder="选择智能体" /></SelectTrigger><SelectContent>{agentsOfApp(form.appId).map((agent) => <SelectItem key={agent.agentId} value={agent.agentId}>{agent.agentName}</SelectItem>)}</SelectContent></Select></div>}
             <div><div className="mb-1 text-xs text-slate-500">监控指标</div><Select value={form.metricLabel} onValueChange={(value) => setForm({ ...form, metricLabel: value })}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent>{METRIC_OPTIONS.filter((item) => isPlatform || item !== '日模型成本').map((item) => <SelectItem key={item} value={item}>{item}</SelectItem>)}</SelectContent></Select></div>

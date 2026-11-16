@@ -1,5 +1,5 @@
 // N13 评分标准库：所有评分项（评估器）的统一清单；智能体从库中选用并设置权重。
-// 由 document/N13评分标准清单.md 同源生成，修改评分项时两处保持一致。
+// 内容与 document/N13智能体运营产品需求文档（PRD）.md 附录 A 一致，修改评分项时两处同步修改。
 export type EvaluatorCategory = 'general' | 'rag' | 'tool' | 'cs' | 'content' | 'geo' | 'analysis';
 export type EvaluatorMethod = 'LLM-as-a-Judge' | '决策模型' | '代码评估器' | '人工标注' | '代码评估器 + LLM-as-a-Judge' | '人工标注 + LLM-as-a-Judge';
 

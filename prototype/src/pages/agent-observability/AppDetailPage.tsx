@@ -13,7 +13,7 @@ import {
 } from './opsCatalog';
 import { mockBadCasesData } from './opsQuality';
 import { mockTraceRecordsData } from './opsTraces';
-import { aggregatePair, dailySeries, groupBy, healthOf, modelUsage, rangeDates, type AggregateStats } from './opsSelectors';
+import { aggregatePair, dailySeries, groupBy, healthOf, modelUsage, needsAttention, rangeDates, type AggregateStats } from './opsSelectors';
 import { handleFetchAppDetail } from './opsActions';
 import { RankBars, ShareBar, TrendChart } from './charts';
 import { IssueTable, ModelUsageTable, VersionPanel } from './opsPanels';
@@ -25,6 +25,7 @@ import {
 import { sampleHint } from './opsUi';
 import { useViewer } from './viewer';
 import type { AgentInfo } from './opsTypes';
+import { TenantPicker } from './opsPickers';
 
 const agentColor = (agents: AgentInfo[], agentId: string) => SERIES_COLORS[Math.max(0, agents.findIndex((agent) => agent.agentId === agentId)) % SERIES_COLORS.length];
 
@@ -36,7 +37,7 @@ function TopologyNode({ agent, stats, appId, emphasize }: { agent: AgentInfo; st
       <div className="flex items-start justify-between gap-2"><div className="min-w-0"><div className="truncate text-sm font-semibold text-slate-900">{agent.agentName}</div><div className="mt-0.5 font-mono text-[11px] text-slate-400">{productionVersion(agent.agentId)?.version} · {modelName(productionVersion(agent.agentId)?.modelId)}</div></div><RoleBadge role={agent.role} /></div>
       {stats && <div className="mt-2 grid grid-cols-3 gap-1 text-[11px]"><div><div className="text-slate-400">调用</div><div className="font-medium text-slate-800">{fmtInt(stats.invocations)}</div></div><div><div className="text-slate-400">成功率</div><div className="font-medium text-slate-800">{fmtPct(stats.successRate, 1)}</div></div><div><div className="text-slate-400">平均耗时</div><div className="font-medium text-slate-800">{fmtMs(stats.avgLatencyMs)}</div></div></div>}
       <div className="mt-2 flex flex-wrap gap-1">{agent.tools.map((tool) => <span key={tool} className="rounded border border-orange-100 bg-orange-50 px-1.5 py-0.5 text-[10px] text-orange-700">{tool}</span>)}</div>
-      {health && health.status !== 'healthy' && <div className="mt-2 text-[11px] text-rose-700">{health.reasons.join('；')}</div>}
+      {health && needsAttention(health.status) && <div className="mt-2 text-[11px] text-rose-700">{health.reasons.join('；')}</div>}
     </Link>
   );
 }
@@ -89,9 +90,9 @@ export default function AppDetailPage() {
       <PageHeader
         crumbs={[{ label: '应用与智能体', to: `${OPS_BASE}/apps` }, { label: app.appName }]}
         title={app.appName}
-        badges={<><HealthBadge status={health.status} reasons={health.reasons} /><Badge className="border-slate-200 bg-white font-mono text-slate-600">{app.currentVersion}</Badge></>}
+        badges={<><HealthBadge status={health.status} reasons={health.reasons} skipped={health.skipped} /><Badge className="border-slate-200 bg-white font-mono text-slate-600">{app.currentVersion}</Badge></>}
         description={app.description}
-        actions={isPlatform ? <Select value={tenantParam ?? 'all'} onValueChange={changeTenant}><SelectTrigger className="h-8 w-44 bg-white text-xs"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="all">全部租户（{subscribedTenants.length}）</SelectItem>{subscribedTenants.map((tenant) => <SelectItem key={tenant.tenantId} value={tenant.tenantId}>{tenant.tenantName}</SelectItem>)}</SelectContent></Select> : undefined}
+        actions={isPlatform ? <TenantPicker value={tenantParam} tenants={subscribedTenants} allLabel="全部已开通租户" onChange={(value) => changeTenant(value ?? 'all')} /> : undefined}
       />
 
       <Tabs value={tab} onValueChange={setTab}>
@@ -153,7 +154,7 @@ export default function AppDetailPage() {
                   <TableCell className="text-right">{fmtTokens(stats?.invocations ? stats.totalTokens / stats.invocations : 0)}</TableCell>
                   {isPlatform && <TableCell className="text-right">{fmtCny(stats?.cost)}</TableCell>}
                   <TableCell className="text-right">{fmtScore(stats?.avgScore)}</TableCell>
-                  <TableCell>{agentHealth && <HealthBadge status={agentHealth.status} reasons={agentHealth.reasons} />}</TableCell>
+                  <TableCell>{agentHealth && <HealthBadge status={agentHealth.status} reasons={agentHealth.reasons} skipped={agentHealth.skipped} />}</TableCell>
                 </TableRow>;
               })}</TableBody>
             </Table></div>
@@ -195,7 +196,7 @@ export default function AppDetailPage() {
             <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">{agents.map((agent) => {
               const stats = agentStats.get(agent.agentId);
               const agentHealth = stats ? healthOf(stats) : null;
-              return <Link key={agent.agentId} to={agentPath(appId, agent.agentId)} className="rounded-lg border border-slate-200 p-3 hover:border-blue-300"><div className="flex items-center justify-between gap-2"><span className="truncate text-sm font-medium">{agent.agentName}</span>{agentHealth && <HealthBadge status={agentHealth.status} reasons={agentHealth.reasons} />}</div><div className="mt-1 text-xs text-slate-500">{agentHealth?.reasons.join('；') || '各项指标在阈值内'}</div></Link>;
+              return <Link key={agent.agentId} to={agentPath(appId, agent.agentId)} className="rounded-lg border border-slate-200 p-3 hover:border-blue-300"><div className="flex items-center justify-between gap-2"><span className="truncate text-sm font-medium">{agent.agentName}</span>{agentHealth && <HealthBadge status={agentHealth.status} reasons={agentHealth.reasons} skipped={agentHealth.skipped} />}</div><div className="mt-1 text-xs text-slate-500">{agentHealth?.reasons.join('；') || '各项指标在阈值内'}</div></Link>;
             })}</div>
           </SectionCard>
         </TabsContent>

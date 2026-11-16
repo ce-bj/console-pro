@@ -21,6 +21,7 @@ import {
 } from './opsUi';
 import { sampleHint } from './opsUi';
 import { useViewer } from './viewer';
+import { TenantPicker } from './opsPickers';
 
 // 工具调用分布（静态配置：各工具在该智能体调用中的占比与耗时基线）
 const TOOL_PROFILE: Record<string, { weight: number; avgMs: number; errorWeight: number }> = {
@@ -94,9 +95,9 @@ export default function AgentDetailPage() {
       <PageHeader
         crumbs={[{ label: '应用与智能体', to: `${OPS_BASE}/apps` }, { label: app.appName, to: appPath(appId) }, { label: agent.agentName }]}
         title={agent.agentName}
-        badges={<><RoleBadge role={agent.role} /><HealthBadge status={health.status} reasons={health.reasons} /><Badge className="border-slate-200 bg-white font-mono text-slate-600">{version?.version}</Badge>{staging && <Badge className="border-amber-200 bg-amber-50 font-mono text-amber-700">预发 {staging.version}</Badge>}</>}
+        badges={<><RoleBadge role={agent.role} /><HealthBadge status={health.status} reasons={health.reasons} skipped={health.skipped} /><Badge className="border-slate-200 bg-white font-mono text-slate-600">{version?.version}</Badge>{staging && <Badge className="border-amber-200 bg-amber-50 font-mono text-amber-700">预发 {staging.version}</Badge>}</>}
         description={`${agent.description} 触发：${agent.trigger}${agent.parentAgentId ? `；上游：${agentName(agent.parentAgentId)}` : ''}。`}
-        actions={isPlatform ? <Select value={tenantParam ?? 'all'} onValueChange={changeTenant}><SelectTrigger className="h-8 w-44 bg-white text-xs"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="all">全部租户（{subscribedTenants.length}）</SelectItem>{subscribedTenants.map((tenant) => <SelectItem key={tenant.tenantId} value={tenant.tenantId}>{tenant.tenantName}</SelectItem>)}</SelectContent></Select> : undefined}
+        actions={isPlatform ? <TenantPicker value={tenantParam} tenants={subscribedTenants} allLabel="全部已开通租户" onChange={(value) => changeTenant(value ?? 'all')} /> : undefined}
       />
 
       <Tabs value={tab} onValueChange={setTab}>

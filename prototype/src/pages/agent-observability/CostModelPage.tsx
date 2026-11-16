@@ -17,6 +17,8 @@ import {
   DeltaTag, KpiGrid, KpiTile, OPS_BASE, PageHeader, PlatformOnlyTag, RoleBadge, SectionCard, agentPath, fmtCny, fmtInt, fmtMs, fmtPct, fmtTokens,
 } from './opsUi';
 import { useViewer } from './viewer';
+import { Input } from '@/components/ui/input';
+import { fuzzyScore, usePaged } from './opsPickers';
 
 type GroupKey = 'app' | 'tenant' | 'agent' | 'model';
 
@@ -50,13 +52,21 @@ export default function CostModelPage() {
     }));
   }, [group, key]).sort((a, b) => b.value - a.value);
   const total = groups.reduce((sum, item) => sum + item.value, 0);
+  const [groupKeyword, setGroupKeyword] = useState('');
+  const visibleGroups = group === 'tenant' && groupKeyword.trim() ? groups.filter((item) => fuzzyScore(groupKeyword, { primary: item.label, secondary: [item.key] }) > 0) : groups;
+  // PAGINATION: page,pageSize
+  const { rows: pagedGroups, pager: groupPager } = usePaged(visibleGroups, 10, `${group}-${groupKeyword}-${key}`);
 
   const groupSeries = useMemo(() => {
     if (group === 'model') return modelDaily.models.map((modelId) => ({ key: modelId, name: modelName(modelId), color: modelColor(modelId), values: modelDaily.points.map((point) => (isPlatform ? point.values[modelId]?.cost : point.values[modelId]?.tokens) ?? 0) }));
-    return groups.slice(0, 8).map((item) => {
+    const top = groups.slice(0, 8).map((item) => {
       const points = dailySeries(group === 'app' ? { ...scope, appId: item.key } : group === 'tenant' ? { ...scope, tenantIds: [item.key] } : { ...scope, agentId: item.key });
       return { key: item.key, name: item.label, color: item.color, values: points.map((point) => metric(point.stats)) };
     });
+    // 租户超过 8 个时其余合并为“其他租户”，堆叠面积与总量保持一致
+    const rest = group === 'tenant' ? groups.slice(8).map((item) => item.key) : [];
+    if (rest.length > 0) top.push({ key: 'others', name: `其他 ${rest.length} 个租户`, color: '#94a3b8', values: dailySeries({ ...scope, tenantIds: rest }).map((point) => metric(point.stats)) });
+    return top;
   }, [groups, group]);
 
   // 模型切换事件：版本之间模型发生变化
@@ -110,10 +120,12 @@ export default function CostModelPage() {
           <TrendChart kind="stacked" labels={labels} series={groupSeries} format={format} height={240} />
           <div><div className="mb-2 text-xs font-medium text-slate-500">TOP {Math.min(8, groups.length)}</div><RankBars items={groups.slice(0, 8).map((item) => ({ key: item.key, label: item.label, value: item.value, display: format(item.value), sub: total ? `${((item.value / total) * 100).toFixed(1)}%` : undefined, color: item.color }))} /></div>
         </div>
-        <div className="mt-5 overflow-x-auto"><Table className="min-w-[900px]">
+        {group === 'tenant' && <div className="mt-5 flex justify-end"><Input className="h-8 w-56 bg-white text-xs" placeholder="模糊搜索租户名称 / 编码" value={groupKeyword} onChange={(event) => setGroupKeyword(event.target.value)} /></div>}
+        <div className="mt-3 overflow-x-auto"><Table className="min-w-[900px]">
           <TableHeader><TableRow><TableHead>{group === 'app' ? '应用' : group === 'tenant' ? '租户' : group === 'agent' ? '智能体' : '模型'}</TableHead><TableHead className="text-right">调用次数</TableHead><TableHead className="text-right">输入 Token</TableHead><TableHead className="text-right">输出 Token</TableHead><TableHead className="text-right">缓存命中</TableHead><TableHead className="text-right">{isPlatform ? '成本' : 'Token'}</TableHead><TableHead className="text-right">占比</TableHead><TableHead className="text-right">{isPlatform ? '单次成本' : '单次 Token'}</TableHead></TableRow></TableHeader>
-          <TableBody>{groups.map((item) => <TableRow key={item.key}><TableCell><span className="inline-flex items-center gap-2"><span className="h-2 w-2 rounded-sm" style={{ background: item.color }} />{group === 'agent' && findAgent(item.key) ? <Link className="hover:text-blue-600" to={agentPath(findAgent(item.key)?.appId ?? '', item.key)}>{item.label}</Link> : item.label}</span></TableCell><TableCell className="text-right">{fmtInt(item.calls)}</TableCell><TableCell className="text-right">{fmtTokens(item.inputTokens)}</TableCell><TableCell className="text-right">{fmtTokens(item.outputTokens)}</TableCell><TableCell className="text-right">{fmtPct(item.cacheHitRate)}</TableCell><TableCell className="text-right">{format(item.value)}</TableCell><TableCell className="text-right">{total ? fmtPct((item.value / total) * 100) : '—'}</TableCell><TableCell className="text-right">{item.unit === null ? '—' : format(item.unit)}</TableCell></TableRow>)}</TableBody>
+          <TableBody>{pagedGroups.map((item) => <TableRow key={item.key}><TableCell><span className="inline-flex items-center gap-2"><span className="h-2 w-2 rounded-sm" style={{ background: item.color }} />{group === 'agent' && findAgent(item.key) ? <Link className="hover:text-blue-600" to={agentPath(findAgent(item.key)?.appId ?? '', item.key)}>{item.label}</Link> : item.label}</span></TableCell><TableCell className="text-right">{fmtInt(item.calls)}</TableCell><TableCell className="text-right">{fmtTokens(item.inputTokens)}</TableCell><TableCell className="text-right">{fmtTokens(item.outputTokens)}</TableCell><TableCell className="text-right">{fmtPct(item.cacheHitRate)}</TableCell><TableCell className="text-right">{format(item.value)}</TableCell><TableCell className="text-right">{total ? fmtPct((item.value / total) * 100) : '—'}</TableCell><TableCell className="text-right">{item.unit === null ? '—' : format(item.unit)}</TableCell></TableRow>)}</TableBody>
         </Table></div>
+        {groupPager}
       </SectionCard>
 
       <SectionCard title="模型调用统计" bodyClassName="p-0"><ModelUsageTable rows={models} isPlatform={isPlatform} /></SectionCard>

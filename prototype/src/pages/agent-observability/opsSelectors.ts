@@ -277,23 +277,36 @@ export function modelDailyCost(scope: StatScope) {
 }
 
 // ── 健康判定（与告警规则阈值保持一致）──────────────────────────────
-export function healthOf(stats: AggregateStats): { status: HealthStatus; reasons: string[] } {
+/** 健康判定的最小样本：低于门槛的指标不参与判定（PRD 10.2） */
+export const HEALTH_MIN_SAMPLES = { requests: 100, feedback: 20, evaluated: 30, ragCalls: 50, toolCalls: 50 };
+
+export function healthOf(stats: AggregateStats): { status: HealthStatus; reasons: string[]; skipped: string[] } {
+  if (stats.requests === 0) return { status: 'no_data', reasons: ['所选时间范围内没有调用'], skipped: [] };
   const risk: string[] = [];
   const warning: string[] = [];
-  if (stats.errorRate !== null && stats.errorRate > 3) risk.push(`错误率 ${stats.errorRate.toFixed(1)}%`);
+  const skipped: string[] = [];
+  const feedback = stats.upvotes + stats.downvotes;
+  if (stats.requests < HEALTH_MIN_SAMPLES.requests) skipped.push('错误率');
+  else if (stats.errorRate !== null && stats.errorRate > 3) risk.push(`错误率 ${stats.errorRate.toFixed(1)}%`);
   else if (stats.errorRate !== null && stats.errorRate > 1.5) warning.push(`错误率 ${stats.errorRate.toFixed(1)}%`);
-  if (stats.satisfactionRate !== null && stats.satisfactionRate < 78) risk.push(`满意率 ${stats.satisfactionRate.toFixed(1)}%`);
+  if (feedback > 0 && feedback < HEALTH_MIN_SAMPLES.feedback) skipped.push('满意率');
+  else if (stats.satisfactionRate !== null && stats.satisfactionRate < 78) risk.push(`满意率 ${stats.satisfactionRate.toFixed(1)}%`);
   else if (stats.satisfactionRate !== null && stats.satisfactionRate < 86) warning.push(`满意率 ${stats.satisfactionRate.toFixed(1)}%`);
-  const scoreReliable = stats.evaluated >= 30;
-  if (scoreReliable && stats.avgScore !== null && stats.avgScore < 0.75) risk.push(`质量分 ${stats.avgScore.toFixed(2)}`);
-  else if (scoreReliable && stats.avgScore !== null && stats.avgScore < 0.82) warning.push(`质量分 ${stats.avgScore.toFixed(2)}`);
-  if (stats.ragHitRate !== null && stats.ragHitRate < 75) risk.push(`RAG 命中 ${stats.ragHitRate.toFixed(1)}%`);
+  if (stats.evaluated > 0 && stats.evaluated < HEALTH_MIN_SAMPLES.evaluated) skipped.push('质量分');
+  else if (stats.avgScore !== null && stats.avgScore < 0.75) risk.push(`质量分 ${stats.avgScore.toFixed(2)}`);
+  else if (stats.avgScore !== null && stats.avgScore < 0.82) warning.push(`质量分 ${stats.avgScore.toFixed(2)}`);
+  if (stats.ragCalls > 0 && stats.ragCalls < HEALTH_MIN_SAMPLES.ragCalls) skipped.push('RAG 命中率');
+  else if (stats.ragHitRate !== null && stats.ragHitRate < 75) risk.push(`RAG 命中 ${stats.ragHitRate.toFixed(1)}%`);
   else if (stats.ragHitRate !== null && stats.ragHitRate < 82) warning.push(`RAG 命中 ${stats.ragHitRate.toFixed(1)}%`);
-  if (stats.toolSuccessRate !== null && stats.toolSuccessRate < 95) warning.push(`Tool 成功 ${stats.toolSuccessRate.toFixed(1)}%`);
-  if (risk.length) return { status: 'risk', reasons: [...risk, ...warning] };
-  if (warning.length) return { status: 'warning', reasons: warning };
-  return { status: 'healthy', reasons: [] };
+  if (stats.toolCalls > 0 && stats.toolCalls < HEALTH_MIN_SAMPLES.toolCalls) skipped.push('Tool 成功率');
+  else if (stats.toolSuccessRate !== null && stats.toolSuccessRate < 95) warning.push(`Tool 成功 ${stats.toolSuccessRate.toFixed(1)}%`);
+  if (risk.length) return { status: 'risk', reasons: [...risk, ...warning], skipped };
+  if (warning.length) return { status: 'warning', reasons: warning, skipped };
+  return { status: 'healthy', reasons: [], skipped };
 }
+
+/** “需要关注” = 风险 + 关注；无数据不计入 */
+export const needsAttention = (status: HealthStatus) => status === 'risk' || status === 'warning';
 
 // ── 会话 / Trace ──────────────────────────────────────────────
 export interface TraceFilter {

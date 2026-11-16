@@ -4,7 +4,7 @@ import type { ObservationScore, RetrieverHit, RiskLevel, TraceRiskAnalysis } fro
 export type RangeKey = '7d' | '30d';
 export type ViewerRole = 'platform' | 'tenant';
 export type AgentRole = 'main' | 'sub' | 'background';
-export type HealthStatus = 'healthy' | 'warning' | 'risk';
+export type HealthStatus = 'healthy' | 'warning' | 'risk' | 'no_data';
 export type FeedbackValue = 'up' | 'down' | 'none';
 
 // ── 目录：租户 / 应用 / 智能体 / 模型 ───────────────────────────

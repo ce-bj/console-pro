@@ -11,7 +11,7 @@ import {
 import { mockOpsAlertEventsData } from './opsQuality';
 import { mockTraceRecordsData } from './opsTraces';
 import {
-  aggregatePair, dailySeries, groupBy, healthOf, modelUsage, rangeDates, RANGE_LABEL, type AggregateStats,
+  aggregatePair, dailySeries, groupBy, healthOf, needsAttention, modelUsage, rangeDates, RANGE_LABEL, type AggregateStats,
 } from './opsSelectors';
 import { handleFetchOpsOverview } from './opsActions';
 import { TrendChart, type ChartSeries } from './charts';
@@ -21,8 +21,12 @@ import {
 } from './opsUi';
 import { sampleHint } from './opsUi';
 import { useViewer } from './viewer';
+import { usePaged } from './opsPickers';
 
 type Dimension = 'app' | 'tenant';
+
+/** 按租户拆分趋势图时最多单独展示的租户数 */
+const TOP_SERIES = 8;
 
 export default function OverviewPage() {
   const navigate = useNavigate();
@@ -36,10 +40,21 @@ export default function OverviewPage() {
   const labels = rangeDates(range);
 
   const groups = useMemo(() => (activeDimension === 'app' ? groupBy(scope, 'appId') : groupBy(scope, 'tenantId')), [activeDimension, tenantScope, range]);
-  const groupSeries = useMemo(() => groups.map((group) => {
-    const points = dailySeries(activeDimension === 'app' ? { ...scope, appId: group.key } : { ...scope, tenantIds: [group.key] });
-    return { key: group.key, name: activeDimension === 'app' ? appName(group.key) : tenantName(group.key), color: activeDimension === 'app' ? appColor(group.key) : tenantColor(group.key), points };
-  }), [groups]);
+  // 按租户时只画对话数前 TOP_SERIES 名租户，其余合并为“其他租户”（比率类指标按合并后的分子分母重算）
+  const groupSeries = useMemo(() => {
+    const ranked = [...groups].sort((a, b) => b.stats.requests - a.stats.requests);
+    const top = activeDimension === 'app' ? ranked : ranked.slice(0, TOP_SERIES);
+    const rest = activeDimension === 'app' ? [] : ranked.slice(TOP_SERIES).map((group) => group.key);
+    const series = top.map((group) => {
+      const points = dailySeries(activeDimension === 'app' ? { ...scope, appId: group.key } : { ...scope, tenantIds: [group.key] });
+      return { key: group.key, name: activeDimension === 'app' ? appName(group.key) : tenantName(group.key), color: activeDimension === 'app' ? appColor(group.key) : tenantColor(group.key), points };
+    });
+    if (rest.length > 0) series.push({ key: 'others', name: `其他 ${rest.length} 个租户`, color: '#94a3b8', points: dailySeries({ ...scope, tenantIds: rest }) });
+    return series;
+  }, [groups]);
+  const sortedGroups = useMemo(() => [...groups].sort((a, b) => b.stats.requests - a.stats.requests), [groups]);
+  // PAGINATION: page,pageSize
+  const { rows: pagedGroups, pager: groupPager } = usePaged(sortedGroups, 10, `${activeDimension}-${range}`);
   const seriesOf = (pick: (stats: AggregateStats) => number | null): ChartSeries[] => groupSeries.map((group) => ({ key: group.key, name: group.name, color: group.color, values: group.points.map((point) => pick(point.stats)) }));
 
   const agentRows = useMemo(() => groupBy(scope, 'agentId').sort((a, b) => b.stats.invocations - a.stats.invocations), [tenantScope, range]);
@@ -48,7 +63,7 @@ export default function OverviewPage() {
   // 需要关注：应用实例（租户 × 应用）健康异常
   const attention = useMemo(() => {
     const instances = groupBy(scope, 'tenantId').flatMap((tenant) => groupBy({ ...scope, tenantIds: [tenant.key] }, 'appId').map((app) => ({ tenantId: tenant.key, appId: app.key, stats: app.stats, health: healthOf(app.stats) })));
-    return instances.filter((item) => item.health.status !== 'healthy').sort((a, b) => (a.health.status === b.health.status ? b.health.reasons.length - a.health.reasons.length : a.health.status === 'risk' ? -1 : 1));
+    return instances.filter((item) => needsAttention(item.health.status)).sort((a, b) => (a.health.status === b.health.status ? b.health.reasons.length - a.health.reasons.length : a.health.status === 'risk' ? -1 : 1));
   }, [tenantScope, range]);
   const openEvents = mockOpsAlertEventsData.filter((event) => event.status !== 'recovered' && (isPlatform || (event.tenantId !== null && tenantScope?.includes(event.tenantId))));
   const pendingIssues = mockTraceRecordsData.filter((trace) => trace.risk?.reviewStatus === 'pending' && (!tenantScope || tenantScope.includes(trace.tenantId)));
@@ -84,7 +99,7 @@ export default function OverviewPage() {
           {attention.length === 0 ? <div className="py-6 text-center text-xs text-slate-400">所有应用实例运行正常</div> : attention.slice(0, 5).map((item) => (
             <button key={`${item.tenantId}-${item.appId}`} type="button" className="flex w-full items-start justify-between gap-3 rounded-md border border-slate-200 px-3 py-2 text-left hover:border-blue-300 hover:bg-blue-50/40" onClick={() => navigate(`${appPath(item.appId)}${isPlatform ? `?tenant=${item.tenantId}` : ''}`)}>
               <div className="min-w-0"><div className="truncate text-sm font-medium text-slate-900">{isPlatform ? `${tenantName(item.tenantId)} · ` : ''}{appName(item.appId)}</div><div className="mt-0.5 truncate text-xs text-slate-500">{item.health.reasons.join('；')}</div></div>
-              <HealthBadge status={item.health.status} reasons={item.health.reasons} />
+              <HealthBadge status={item.health.status} reasons={item.health.reasons} skipped={item.health.skipped} />
             </button>
           ))}
         </SectionCard>
@@ -101,7 +116,7 @@ export default function OverviewPage() {
       </div>
 
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-slate-200 bg-white px-4 py-3">
-        <div><div className="text-sm font-semibold text-slate-900">分布对比</div><div className="text-xs text-slate-500">{isPlatform ? '切换后，下方 4 张趋势图与调用统计表按所选维度拆分；智能体与模型统计不受影响。' : '按已开通应用拆分趋势与调用统计。'}</div></div>
+        <div><div className="text-sm font-semibold text-slate-900">分布对比</div><div className="text-xs text-slate-500">{isPlatform ? '切换后，下方 4 张趋势图与调用统计表按所选维度拆分；按租户时趋势图只单独展示对话数前 8 名，其余合并为“其他租户”。' : '按已开通应用拆分趋势与调用统计。'}</div></div>
         {isPlatform && <Tabs value={dimension} onValueChange={(value) => { setDimension(value as Dimension); handleFetchOpsOverview({ range, dimension: value as Dimension }); }}><TabsList><TabsTrigger value="app">按应用</TabsTrigger><TabsTrigger value="tenant">按租户</TabsTrigger></TabsList></Tabs>}
       </div>
 
@@ -115,12 +130,13 @@ export default function OverviewPage() {
       <SectionCard title={activeDimension === 'app' ? '应用调用统计' : '租户调用统计'} description="点击名称进入详情" bodyClassName="p-0">
         <div className="overflow-x-auto"><Table className="min-w-[1180px]">
           <TableHeader><TableRow><TableHead>{activeDimension === 'app' ? '应用' : '租户'}</TableHead><TableHead>健康</TableHead><TableHead className="text-right">会话</TableHead><TableHead className="text-right">对话数</TableHead><TableHead className="text-right">成功率</TableHead><TableHead className="text-right">P95</TableHead><TableHead className="text-right">TTFT</TableHead><TableHead className="text-right">输入 / 输出 Token</TableHead>{isPlatform && <TableHead className="text-right">成本</TableHead>}<TableHead className="text-right">满意率</TableHead><TableHead className="text-right">质量分</TableHead><TableHead className="text-right">风险 Trace</TableHead></TableRow></TableHeader>
-          <TableBody>{groups.sort((a, b) => b.stats.requests - a.stats.requests).map((group) => {
+          <TableBody>{pagedGroups.map((group) => {
             const health = healthOf(group.stats);
             const to = activeDimension === 'app' ? appPath(group.key) : tenantPath(group.key);
-            return <TableRow key={group.key}><TableCell><Link to={to} className="inline-flex items-center gap-2 font-medium text-slate-900 hover:text-blue-600"><span className="h-2 w-2 rounded-sm" style={{ background: activeDimension === 'app' ? appColor(group.key) : tenantColor(group.key) }} />{activeDimension === 'app' ? appName(group.key) : tenantName(group.key)}</Link></TableCell><TableCell><HealthBadge status={health.status} reasons={health.reasons} /></TableCell><TableCell className="text-right">{fmtInt(group.stats.sessions)}</TableCell><TableCell className="text-right">{fmtInt(group.stats.requests)}</TableCell><TableCell className="text-right">{fmtPct(group.stats.successRate, 2)}</TableCell><TableCell className="text-right">{fmtMs(group.stats.p95Ms)}</TableCell><TableCell className="text-right">{fmtMs(group.stats.ttftMs)}</TableCell><TableCell className="text-right">{fmtTokens(group.stats.inputTokens)} / {fmtTokens(group.stats.outputTokens)}</TableCell>{isPlatform && <TableCell className="text-right">{fmtCny(group.stats.cost)}</TableCell>}<TableCell className="text-right">{fmtPct(group.stats.satisfactionRate)}</TableCell><TableCell className="text-right">{fmtScore(group.stats.avgScore)}</TableCell><TableCell className="text-right">{fmtInt(group.stats.riskTraces)}</TableCell></TableRow>;
+            return <TableRow key={group.key}><TableCell><Link to={to} className="inline-flex items-center gap-2 font-medium text-slate-900 hover:text-blue-600"><span className="h-2 w-2 rounded-sm" style={{ background: activeDimension === 'app' ? appColor(group.key) : tenantColor(group.key) }} />{activeDimension === 'app' ? appName(group.key) : tenantName(group.key)}</Link></TableCell><TableCell><HealthBadge status={health.status} reasons={health.reasons} skipped={health.skipped} /></TableCell><TableCell className="text-right">{fmtInt(group.stats.sessions)}</TableCell><TableCell className="text-right">{fmtInt(group.stats.requests)}</TableCell><TableCell className="text-right">{fmtPct(group.stats.successRate, 2)}</TableCell><TableCell className="text-right">{fmtMs(group.stats.p95Ms)}</TableCell><TableCell className="text-right">{fmtMs(group.stats.ttftMs)}</TableCell><TableCell className="text-right">{fmtTokens(group.stats.inputTokens)} / {fmtTokens(group.stats.outputTokens)}</TableCell>{isPlatform && <TableCell className="text-right">{fmtCny(group.stats.cost)}</TableCell>}<TableCell className="text-right">{fmtPct(group.stats.satisfactionRate)}</TableCell><TableCell className="text-right">{fmtScore(group.stats.avgScore)}</TableCell><TableCell className="text-right">{fmtInt(group.stats.riskTraces)}</TableCell></TableRow>;
           })}</TableBody>
         </Table></div>
+        {groupPager}
       </SectionCard>
 
       <SectionCard title="智能体调用统计" description="同一智能体在多个租户的调用合并统计；子智能体与后台智能体按调用次数计" bodyClassName="p-0">

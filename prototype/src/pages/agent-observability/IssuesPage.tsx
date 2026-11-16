@@ -27,6 +27,7 @@ import { FeedbackTag, OPS_BASE, PageHeader, SectionCard, tracePathV2 } from './o
 import { useViewer } from './viewer';
 import type { AttributionL1, AutoAttribution, AutoAttributionStatus, TraceRecord } from './opsTypes';
 import type { KnowledgeGapResolution, RiskLevel, RiskSourceSignal, RootCause } from './types';
+import { TenantPicker } from './opsPickers';
 
 export type IssueStage = 'to_review' | 'to_dispose' | 'in_progress' | 'verifying' | 'closed';
 export type DispositionType = 'knowledge' | 'badcase' | 'ticket' | 'tenant_config' | 'no_action';
@@ -202,7 +203,7 @@ function RulesDialog({ open, onClose }: { open: boolean; onClose: () => void }) 
           <li>· 人工质检分覆盖该 Trace 的自动评分，参与应用 / 智能体质量分统计。</li>
           <li>· 待验证超过 7 天未关闭的样本回到“待处置”，并在总览“待处理问题样本”中置顶。</li>
           <li>· 同一智能体、同一问题类型在关闭后 30 天内再次出现，自动关联原记录并标记“复发”。</li>
-          <li>· 完整规则见 document/N13智能体运营规则说明.md 第八章。</li>
+          <li>· 完整规则见 document/N13智能体运营产品需求文档（PRD）.md 第十五章。</li>
         </ul>
       </DialogContent>
     </Dialog>
@@ -421,7 +422,7 @@ export default function IssuesPage() {
       <SectionCard
         title={`问题 Trace（${rows.length}）`}
         actions={<>
-          {isPlatform && <Select value={tenantId} onValueChange={(value) => { setTenantId(value); refetch(); }}><SelectTrigger className="h-8 w-32 bg-white text-xs"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="all">全部租户</SelectItem>{mockOpsTenantsData.map((tenant) => <SelectItem key={tenant.tenantId} value={tenant.tenantId}>{tenant.tenantName}</SelectItem>)}</SelectContent></Select>}
+          {isPlatform && <TenantPicker value={tenantId === 'all' ? null : tenantId} className="w-44" onChange={(value) => { setTenantId(value ?? 'all'); refetch(); }} />}
           <Select value={appId} onValueChange={(value) => { setAppId(value); refetch(); }}><SelectTrigger className="h-8 w-36 bg-white text-xs"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="all">全部应用</SelectItem>{mockOpsAppsData.map((app) => <SelectItem key={app.appId} value={app.appId}>{app.appName}</SelectItem>)}</SelectContent></Select>
           <Select value={stage} onValueChange={(value) => { setStage(value as IssueStage | 'open' | 'all'); refetch(); }}><SelectTrigger className="h-8 w-28 bg-white text-xs"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="open">未关闭</SelectItem><SelectItem value="all">全部阶段</SelectItem>{STAGE_ORDER.map((key) => <SelectItem key={key} value={key}>{STAGE_CONFIG[key].label}</SelectItem>)}</SelectContent></Select>
           <Select value={riskLevel} onValueChange={(value) => { setRiskLevel(value as RiskLevel | 'all'); refetch(); }}><SelectTrigger className="h-8 w-28 bg-white text-xs"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="all">全部风险</SelectItem>{(Object.keys(RISK_CONFIG) as RiskLevel[]).map((level) => <SelectItem key={level} value={level}>{RISK_CONFIG[level].label}</SelectItem>)}</SelectContent></Select>

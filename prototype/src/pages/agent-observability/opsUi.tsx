@@ -53,7 +53,7 @@ export interface MetricInfo {
   note?: string;
 }
 
-/** 指标口径（悬停 i 查看；参考 AgentLoop“指标说明”写法；完整规则见 document/N13智能体运营规则说明.md 第三章） */
+/** 指标口径（悬停 i 查看；参考 AgentLoop“指标说明”写法；完整口径见 document/N13智能体运营产品需求文档（PRD）.md 第十章） */
 export const METRIC_INFO: Record<string, MetricInfo> = {
   活跃会话数: { desc: '所选时间范围内有交互的会话数。', formula: '入口（主）智能体产生的会话去重计数', note: '同一会话流经主智能体、子智能体和后台智能体只计一次；环比与上一个等长周期比较。' },
   对话数: { desc: '所选时间范围内用户与应用的交互轮次总数，即应用级 Trace 数。', formula: '入口智能体处理的用户请求数', note: '子智能体、后台智能体的调用不计入，避免一轮对话被重复计数。' },
@@ -183,11 +183,13 @@ export const HEALTH_CONFIG: Record<HealthStatus, { label: string; cls: string; d
   healthy: { label: '健康', cls: 'border-emerald-200 bg-emerald-50 text-emerald-700', dot: 'bg-emerald-500' },
   warning: { label: '关注', cls: 'border-amber-200 bg-amber-50 text-amber-700', dot: 'bg-amber-500' },
   risk: { label: '风险', cls: 'border-rose-200 bg-rose-50 text-rose-700', dot: 'bg-rose-500' },
+  no_data: { label: '无数据', cls: 'border-slate-200 bg-slate-50 text-slate-500', dot: 'bg-slate-300' },
 };
 
-export function HealthBadge({ status, reasons }: { status: HealthStatus; reasons?: string[] }) {
+export function HealthBadge({ status, reasons, skipped }: { status: HealthStatus; reasons?: string[]; skipped?: string[] }) {
   const config = HEALTH_CONFIG[status];
-  return <Badge className={`${config.cls} shrink-0 whitespace-nowrap`} title={reasons?.length ? reasons.join('；') : '各项指标在阈值内'}><span className={`mr-1.5 h-1.5 w-1.5 rounded-full ${config.dot}`} />{config.label}</Badge>;
+  const title = [reasons?.length ? reasons.join('；') : '各项指标在阈值内', skipped?.length ? `样本不足未判定：${skipped.join('、')}` : ''].filter(Boolean).join('\n');
+  return <Badge className={`${config.cls} shrink-0 whitespace-nowrap`} title={title}><span className={`mr-1.5 h-1.5 w-1.5 rounded-full ${config.dot}`} />{config.label}</Badge>;
 }
 
 export function RoleBadge({ role }: { role: AgentRole }) {

@@ -178,7 +178,7 @@ function EvaluatorDetailDialog({ evaluator, selections, onClose }: { evaluator: 
             <div className="sm:col-span-3"><div className="text-slate-400">被选用</div><div className="mt-1 text-slate-800">{usedBy(evaluator.code, selections).map(agentName).join('、') || '暂无智能体选用'}</div></div>
           </div>
           <div><div className="mb-1 text-xs text-slate-400">{evaluator.prompt ? '评估提示词（落地为 Langfuse 评估器的 Prompt）' : '计算逻辑'}</div><pre className="max-h-80 overflow-auto whitespace-pre-wrap rounded-md bg-slate-900 p-3 text-[11px] leading-5 text-slate-100">{evaluator.prompt ?? evaluator.logic}</pre></div>
-          <p className="text-[11px] text-slate-400">完整清单与落地方式见 document/N13评分标准清单.md。修改提示词会生成新版本，需在已人工质检样本上试跑、与人工分一致性达标（Cohen's Kappa ≥ 0.6）后发布。</p>
+          <p className="text-[11px] text-slate-400">完整清单与落地方式见 document/N13智能体运营产品需求文档（PRD）.md 附录 A。修改提示词会生成新版本，需在已人工质检样本上试跑、与人工分一致性达标（Cohen's Kappa ≥ 0.6）后发布。</p>
         </div>}
       </DialogContent>
     </Dialog>
@@ -416,7 +416,7 @@ export function QualityRulesPage() {
         <TabsContent value="attribution"><AttributionTagsTab /></TabsContent>
         <TabsContent value="gate"><GateTab /></TabsContent>
       </Tabs>
-      <p className="text-[11px] text-slate-400">规则说明见 document/N13智能体运营规则说明.md；评分项提示词全文见 document/N13评分标准清单.md。</p>
+      <p className="text-[11px] text-slate-400">规则见 document/N13智能体运营产品需求文档（PRD）.md；评分项提示词全文见该文档附录 A。</p>
     </div>
   );
 }
