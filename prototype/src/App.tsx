@@ -22,15 +22,24 @@ import ConversionDashboardPage from './pages/N10-ConversionDashboardPage'
 import RoutingRulesPage from './pages/N11-RoutingRulesPage'
 import PlatformDashboardPage from './pages/N12-PlatformDashboardPage'
 import IndustryKnowledgePlatformPage from './pages/N14-IndustryKnowledgePlatformPage'
-import AgentObservabilityPage from './pages/agent-observability/AgentObservabilityPage'
-import TenantObservabilityPage from './pages/agent-observability/TenantObservabilityPage'
-import AgentObservabilityDetailPage from './pages/agent-observability/AgentObservabilityDetailPage'
-import AgentObservabilitySessionDetailPage from './pages/agent-observability/AgentObservabilitySessionDetailPage'
-import AgentObservabilityTraceDetailPage from './pages/agent-observability/AgentObservabilityTraceDetailPage'
+import ObservabilityLayout, { PlatformOnly } from './pages/agent-observability/ObservabilityLayout'
+import OpsOverviewPage from './pages/agent-observability/OverviewPage'
+import AppListPage from './pages/agent-observability/AppListPage'
+import AppDetailPage from './pages/agent-observability/AppDetailPage'
+import AgentDetailPage from './pages/agent-observability/AgentDetailPage'
+import { TenantDetailPage, TenantListPage } from './pages/agent-observability/TenantPages'
+import TraceExplorerPage from './pages/agent-observability/TraceExplorerPage'
+import SessionDetailPage from './pages/agent-observability/SessionDetailPage'
+import TraceDetailPage from './pages/agent-observability/TraceDetailPage'
+import CostModelPage from './pages/agent-observability/CostModelPage'
+import { BadCasePage, EvaluationDetailPage, EvaluationPage } from './pages/agent-observability/QualityPages'
+import IssuesPage from './pages/agent-observability/IssuesPage'
+import { AssetDetailPage as AgentAssetDetailPage, AssetsPage } from './pages/agent-observability/AssetPages'
+import AlertsPage from './pages/agent-observability/AlertsPage'
+import { CostRulesPage, QualityRulesPage } from './pages/agent-observability/ConfigPages'
+import LegacyRedirect from './pages/agent-observability/LegacyRedirect'
 import ToolQualityCenterPage from './pages/agent-observability/ToolQualityCenterPage'
 import ToolObservabilityDetailPage from './pages/agent-observability/ToolObservabilityDetailPage'
-import QualityReviewPage from './pages/agent-observability/QualityReviewPage'
-import AlertGovernancePage from './pages/agent-observability/AlertGovernancePage'
 
 // 导航分组：客户漏斗（线索管理→客户管理）按业务模块分组，其余按链路环节分组
 const navGroups: { stage: string; items: { path: string; label: string; emoji: string }[] }[] = [
@@ -155,16 +164,35 @@ export default function App() {
             <Route path="/satisfaction" element={<SatisfactionPage />} />
             <Route path="/analytics" element={<ConversionDashboardPage />} />
             <Route path="/agent-observability" element={<Navigate to="/platform/agent-observability" replace />} />
-            <Route path="/platform/agent-observability" element={<AgentObservabilityPage />} />
-            <Route path="/platform/agent-observability/:agentId" element={<Navigate to="/platform/agent-observability" replace />} />
-            <Route path="/platform/agent-observability/tools" element={<ToolQualityCenterPage />} />
-            <Route path="/platform/agent-observability/tools/:toolType" element={<ToolObservabilityDetailPage />} />
-            <Route path="/platform/agent-observability/tenants/:tenantId" element={<TenantObservabilityPage />} />
-            <Route path="/platform/agent-observability/tenants/:tenantId/agents/:agentId" element={<AgentObservabilityDetailPage />} />
-            <Route path="/platform/agent-observability/tenants/:tenantId/agents/:agentId/sessions/:sessionId" element={<AgentObservabilitySessionDetailPage />} />
-            <Route path="/platform/agent-observability/tenants/:tenantId/agents/:agentId/sessions/:sessionId/traces/:traceId" element={<AgentObservabilityTraceDetailPage />} />
-            <Route path="/platform/agent-observability/tenants/:tenantId/agents/:agentId/quality-reviews" element={<QualityReviewPage />} />
-            <Route path="/platform/agent-observability/tenants/:tenantId/agents/:agentId/alerts" element={<AlertGovernancePage />} />
+            <Route path="/platform/agent-observability" element={<ObservabilityLayout />}>
+              <Route index element={<OpsOverviewPage />} />
+              <Route path="apps" element={<AppListPage />} />
+              <Route path="apps/:appId" element={<AppDetailPage />} />
+              <Route path="apps/:appId/agents/:agentId" element={<AgentDetailPage />} />
+              <Route path="tenants" element={<PlatformOnly><TenantListPage /></PlatformOnly>} />
+              <Route path="tenants/:tenantId" element={<PlatformOnly><TenantDetailPage /></PlatformOnly>} />
+              <Route path="traces" element={<TraceExplorerPage />} />
+              <Route path="traces/:traceId" element={<TraceDetailPage />} />
+              <Route path="sessions/:sessionId" element={<SessionDetailPage />} />
+              <Route path="cost" element={<CostModelPage />} />
+              <Route path="tools" element={<PlatformOnly><ToolQualityCenterPage /></PlatformOnly>} />
+              <Route path="tools/:toolType" element={<PlatformOnly><ToolObservabilityDetailPage /></PlatformOnly>} />
+              <Route path="quality/issues" element={<IssuesPage />} />
+              <Route path="quality/badcases" element={<BadCasePage />} />
+              <Route path="quality/evals" element={<PlatformOnly><EvaluationPage /></PlatformOnly>} />
+              <Route path="quality/evals/:runId" element={<PlatformOnly><EvaluationDetailPage /></PlatformOnly>} />
+              <Route path="assets" element={<PlatformOnly><AssetsPage /></PlatformOnly>} />
+              <Route path="assets/:assetId" element={<PlatformOnly><AgentAssetDetailPage /></PlatformOnly>} />
+              <Route path="config/quality" element={<PlatformOnly><QualityRulesPage /></PlatformOnly>} />
+              <Route path="config/cost" element={<PlatformOnly><CostRulesPage /></PlatformOnly>} />
+              <Route path="alerts" element={<AlertsPage />} />
+              {/* 旧版深链兼容 */}
+              <Route path="tenants/:tenantId/agents/:agentId" element={<LegacyRedirect target="agent" />} />
+              <Route path="tenants/:tenantId/agents/:agentId/sessions/:sessionId" element={<LegacyRedirect target="session" />} />
+              <Route path="tenants/:tenantId/agents/:agentId/sessions/:sessionId/traces/:traceId" element={<LegacyRedirect target="trace" />} />
+              <Route path="tenants/:tenantId/agents/:agentId/quality-reviews" element={<LegacyRedirect target="issues" />} />
+              <Route path="tenants/:tenantId/agents/:agentId/alerts" element={<LegacyRedirect target="alerts" />} />
+            </Route>
             <Route path="/platform" element={<PlatformDashboardPage />} />
             <Route path="/platform/industry-knowledge" element={<IndustryKnowledgePlatformPage />} />
             <Route path="/platform/industry-knowledge/new" element={<KnowledgeCreatePage />} />

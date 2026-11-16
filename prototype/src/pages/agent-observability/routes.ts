@@ -12,8 +12,9 @@ export interface TraceReturnContext {
 
 const OBSERVABILITY_PREFIX = '/platform/agent-observability';
 
-export function tracePath({ tenantId, agentId, sessionId, traceId }: TraceRouteParams) {
-  return `${OBSERVABILITY_PREFIX}/tenants/${tenantId}/agents/${agentId}/sessions/${sessionId}/traces/${traceId}`;
+/** v3 起 Trace 详情不再嵌套在租户 / 智能体路径下；保留参数签名以兼容既有调用方 */
+export function tracePath({ traceId }: TraceRouteParams) {
+  return `${OBSERVABILITY_PREFIX}/traces/${traceId}`;
 }
 
 export function tracePathWithReturn(params: TraceRouteParams, context: Required<TraceReturnContext>) {

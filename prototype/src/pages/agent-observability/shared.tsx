@@ -277,8 +277,11 @@ export function PortalScopePicker({ sites, selectedSiteIds, onChange }: {
   );
 }
 
+/** 质检与知识缺口弹窗只依赖 Trace 的标识、输入输出和风险分析，兼容新旧 Trace 结构 */
+export type RiskTraceLike = Pick<ObservabilityTrace, 'traceId' | 'input' | 'output' | 'risk'>;
+
 export function QualityReviewDialog({ trace, onClose, onSubmit }: {
-  trace: ObservabilityTrace | null;
+  trace: RiskTraceLike | null;
   onClose: () => void;
   onSubmit: (form: QualityReviewInput) => void;
 }) {
@@ -347,7 +350,7 @@ function knowledgeGapMaterialLabel(method: KnowledgeGapResolutionMethod | null |
 }
 
 export function KnowledgeGapResolutionDialog({ trace, onClose, onResolve }: {
-  trace: ObservabilityTrace | null;
+  trace: RiskTraceLike | null;
   onClose: () => void;
   onResolve: (traceId: string, resolution: KnowledgeGapResolution) => void;
 }) {

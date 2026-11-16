@@ -1,253 +1,821 @@
 {
-  "page": "AgentObservabilityModule",
+  "page": "AgentOpsModule",
   "route": "/platform/agent-observability",
+  "version": "v3",
   "routes": [
     {
       "path": "/platform/agent-observability",
-      "component": "AgentObservabilityOverviewPage",
-      "purpose": "平台管理员的客户级运营聚合与统一筛选排序工作列表；不展示单 Agent 或单 Trace 详情"
+      "component": "OverviewPage",
+      "purpose": "运营总览：AgentLoop 式核心指标（活跃会话、对话数、活跃智能体、Token、成本、TTFT、成功率、P95、满意率、质量分）+ 需要关注的应用实例 / 告警 / 问题样本 + 按应用或租户的趋势 + 应用 / 智能体 / 模型调用统计"
+    },
+    {
+      "path": "/platform/agent-observability/apps",
+      "component": "AppListPage",
+      "purpose": "应用卡片（主 / 子 / 后台智能体组成与核心指标）与应用实例（租户 × 应用）列表"
+    },
+    {
+      "path": "/platform/agent-observability/apps/:appId",
+      "component": "AppDetailPage",
+      "purpose": "应用级分析：概览、智能体、调用拓扑与健康视图、会话与 Trace、质量、成本与模型、版本；平台可按租户过滤（?tenant=）"
+    },
+    {
+      "path": "/platform/agent-observability/apps/:appId/agents/:agentId",
+      "component": "AgentDetailPage",
+      "purpose": "智能体详情：运行指标、Trace、工具与 Skill 调用分析、模型与成本、版本记录与按版本对比"
+    },
+    {
+      "path": "/platform/agent-observability/tenants",
+      "component": "TenantListPage",
+      "purpose": "仅平台：租户列表（健康、对话、满意率、Token、成本、风险）"
     },
     {
       "path": "/platform/agent-observability/tenants/:tenantId",
-      "component": "TenantObservabilityPage",
-      "purpose": "客户重点监测：共享客户指标、租户下全部 Agent、专项评分和风险 Trace 预览；不展示版本、配置或负责人"
+      "component": "TenantDetailPage",
+      "purpose": "仅平台：租户详情与“以该租户视角预览”"
     },
     {
-      "path": "/platform/agent-observability/tenants/:tenantId/agents/:agentId",
-      "component": "AgentObservabilityDetailPage",
-      "purpose": "单 Agent 的 Session 列表：会话摘要、用户、轮数、质量、Tool/子 Agent、RAG 与反馈"
+      "path": "/platform/agent-observability/traces",
+      "component": "TraceExplorerPage",
+      "purpose": "全局会话 / Trace 列表与筛选"
     },
     {
-      "path": "/platform/agent-observability/tenants/:tenantId/agents/:agentId/sessions/:sessionId",
-      "component": "AgentObservabilitySessionDetailPage",
-      "purpose": "Session 详情：按轮次展示 Trace，并展开当前 Agent 的全部动态评分列"
+      "path": "/platform/agent-observability/sessions/:sessionId",
+      "component": "SessionDetailPage",
+      "purpose": "会话详情：每轮 Trace 与会话消息"
     },
     {
-      "path": "/platform/agent-observability/tenants/:tenantId/agents/:agentId/sessions/:sessionId/traces/:traceId",
-      "component": "AgentObservabilityTraceDetailPage",
-      "purpose": "Trace 独立详情页：完整对话、评分理由、Generation 运行、Tool/子 Agent 和 RAG 证据"
+      "path": "/platform/agent-observability/traces/:traceId",
+      "component": "TraceDetailPage",
+      "purpose": "Trace 详情：调用树 + 时间线（含异步后台智能体）、推理轨迹、链路分析、评分与风险"
+    },
+    {
+      "path": "/platform/agent-observability/cost",
+      "component": "CostModelPage",
+      "purpose": "成本与模型：Token、成本构成（按应用 / 租户 / 智能体 / 模型）、模型调用统计、模型选用与切换记录、优化线索、单价（仅平台）"
     },
     {
       "path": "/platform/agent-observability/tools",
       "component": "ToolQualityCenterPage",
-      "purpose": "全平台跨客户的工具质量中心"
+      "purpose": "仅平台：跨租户工具质量中心（沿用）"
     },
     {
-      "path": "/platform/agent-observability/tools/:toolType",
-      "component": "ToolObservabilityDetailPage",
-      "purpose": "单类工具按客户与 Agent 下钻"
+      "path": "/platform/agent-observability/quality/issues",
+      "component": "IssuesPage",
+      "purpose": "问题样本：处理队列（自动归因预填 → 质检确认 → 处置 → 验证 → 关闭）与归因分析（分布、异常对比）"
     },
     {
-      "path": "/platform/agent-observability/tenants/:tenantId/agents/:agentId/quality-reviews",
-      "component": "QualityReviewPage",
-      "purpose": "当前 Agent 的风险 Trace 便捷筛选，只提供人工质检、加入 FAQ、标记解决和站内 Trace 查看"
+      "path": "/platform/agent-observability/quality/badcases",
+      "component": "BadCasePage",
+      "purpose": "Bad case 库：归因标签、期望输出、修复版本与回归结果"
     },
     {
-      "path": "/platform/agent-observability/tenants/:tenantId/agents/:agentId/alerts",
-      "component": "AlertGovernancePage",
-      "purpose": "当前 Agent 或其 Tool 的告警规则配置、事件处理及问题样本联动"
+      "path": "/platform/agent-observability/quality/evals",
+      "component": "EvaluationPage",
+      "purpose": "仅平台：数据集与评测运行"
+    },
+    {
+      "path": "/platform/agent-observability/quality/evals/:runId",
+      "component": "EvaluationDetailPage",
+      "purpose": "仅平台：逐项门禁与逐条样本对比"
+    },
+    {
+      "path": "/platform/agent-observability/assets",
+      "component": "AssetsPage",
+      "purpose": "仅平台：Prompt / Skill / 模型配置 / 工具集"
+    },
+    {
+      "path": "/platform/agent-observability/assets/:assetId",
+      "component": "AssetDetailPage",
+      "purpose": "仅平台：版本、标签发布 / 回滚、Diff、按版本线上指标、创建草稿"
+    },
+    {
+      "path": "/platform/agent-observability/config/quality",
+      "component": "QualityRulesPage",
+      "purpose": "仅平台：质量规则——评分项清单（评分标准库与提示词）、智能体选用（勾选 + 权重 + 抽样）、风险识别与自动归因、统一归因标签、发布门禁"
+    },
+    {
+      "path": "/platform/agent-observability/config/cost",
+      "component": "CostRulesPage",
+      "purpose": "仅平台：成本公式开关、模型价格版本、外部调用费、汇率与试算"
+    },
+    {
+      "path": "/platform/agent-observability/alerts",
+      "component": "AlertsPage",
+      "purpose": "告警事件、规则（P1–P4）、通知策略（级别 × 企业微信 / 邮件 × 发送时机）与接收渠道"
     }
   ],
   "dataSources": [
     {
-      "name": "mockPlatformAgentStatsInfo",
-      "shape": "object",
-      "endpoint": {
-        "method": "GET",
-        "path": "/api/platform/agent-observability/overview"
-      },
-      "queryParams": [
-        "timeRange"
-      ]
-    },
-    {
-      "name": "mockTenantListData",
+      "name": "mockOpsTenantsData",
       "shape": "array",
       "endpoint": {
         "method": "GET",
-        "path": "/api/platform/agent-observability/tenants"
+        "path": "/api/platform/agent-observability/tenants/catalog"
+      },
+      "queryParams": []
+    },
+    {
+      "name": "mockOpsAppsData",
+      "shape": "array",
+      "endpoint": {
+        "method": "GET",
+        "path": "/api/platform/agent-observability/apps/catalog"
+      },
+      "queryParams": []
+    },
+    {
+      "name": "mockOpsAgentsData",
+      "shape": "array",
+      "endpoint": {
+        "method": "GET",
+        "path": "/api/platform/agent-observability/agents/catalog"
       },
       "queryParams": [
-        "timeRange",
+        "appId"
+      ]
+    },
+    {
+      "name": "mockModelCatalogData",
+      "shape": "array",
+      "endpoint": {
+        "method": "GET",
+        "path": "/api/platform/agent-observability/models"
+      },
+      "queryParams": []
+    },
+    {
+      "name": "mockAgentVersionsData",
+      "shape": "array",
+      "endpoint": {
+        "method": "GET",
+        "path": "/api/platform/agent-observability/agent-versions"
+      },
+      "queryParams": [
+        "agentId"
+      ]
+    },
+    {
+      "name": "mockAgentDailyStatsData",
+      "shape": "array",
+      "endpoint": {
+        "method": "GET",
+        "path": "/api/platform/agent-observability/stats/agents/daily"
+      },
+      "queryParams": [
+        "from",
+        "to",
+        "tenantId",
+        "appId",
+        "agentId"
+      ]
+    },
+    {
+      "name": "mockModelDailyStatsData",
+      "shape": "array",
+      "endpoint": {
+        "method": "GET",
+        "path": "/api/platform/agent-observability/stats/models/daily"
+      },
+      "queryParams": [
+        "from",
+        "to",
+        "tenantId",
+        "appId",
+        "agentId",
+        "modelId"
+      ]
+    },
+    {
+      "name": "mockTraceRecordsData",
+      "shape": "array",
+      "endpoint": {
+        "method": "GET",
+        "path": "/api/platform/agent-observability/traces"
+      },
+      "queryParams": [
+        "range",
+        "tenantId",
+        "appId",
+        "agentId",
+        "status",
+        "feedback",
+        "quality",
         "keyword",
-        "statuses[]",
-        "industries[]",
-        "invocationTypes[]",
-        "toolProblemOnly",
-        "sortBy",
-        "sortDir"
-      ],
-      "scope": "平台首页只允许客户聚合字段；状态和行业支持多选，Tool 异常定义为 Tool 成功率低于 95%，列表支持客户优先级与聚合字段排序"
-    },
-    {
-      "name": "mockTenantMonitoringData",
-      "shape": "array",
-      "endpoint": {
-        "method": "GET",
-        "path": "/api/platform/agent-observability/tenants/{tenantId}/monitoring"
-      },
-      "queryParams": [
-        "tenantId",
-        "timeRange",
-        "environment"
-      ],
-      "scope": "客户层开始返回智能客服PRO与运营助手的类型专项评分和版本门禁"
-    },
-    {
-      "name": "ObservabilitySession turns with Trace risk analysis",
-      "shape": "array",
-      "endpoint": {
-        "method": "GET",
-        "path": "/api/platform/agent-observability/traces"
-      },
-      "queryParams": [
-        "tenantId",
-        "agentId",
-        "timeRange",
-        "riskLevel",
-        "reviewStatus",
-        "alertEventId",
-        "traceId"
-      ],
-      "scope": "风险样本是 ObservabilityTrace.risk 的筛选视图，不维护独立记录或 ID",
-      "retention": {
-        "rawDetailDays": 30,
-        "dailyAggregates": "long_term"
-      }
-    },
-    {
-      "name": "mockObservabilitySessions + mockAlertEventsData",
-      "shape": "arrays",
-      "endpoint": {
-        "method": "GET",
-        "path": "/api/platform/agent-observability/sessions|alert-events"
-      },
-      "queryParams": [
-        "tenantId",
-        "agentId",
-        "sessionId",
-        "traceId",
-        "alertEventId"
-      ],
-      "scope": "Session→Trace 层级、agent_call 子 Agent Tool 关联及告警事件命中样本",
-      "retention": {
-        "rawDetailDays": 30,
-        "dailyAggregates": "long_term"
-      }
-    },
-    {
-      "name": "mockToolMetricsData",
-      "shape": "array",
-      "endpoint": {
-        "method": "GET",
-        "path": "/api/platform/agent-observability/tools"
-      },
-      "queryParams": [
-        "timeRange",
-        "tenantId",
-        "siteIds",
-        "agentId",
-        "toolType"
+        "page",
+        "pageSize"
       ]
     },
     {
-      "name": "mockConversationTurnsData",
+      "name": "mockSessionRecordsData",
       "shape": "array",
       "endpoint": {
         "method": "GET",
-        "path": "/api/platform/agent-observability/conversation-turns"
+        "path": "/api/platform/agent-observability/sessions"
       },
       "queryParams": [
-        "timeRange",
+        "range",
         "tenantId",
-        "siteIds",
+        "appId",
         "agentId",
-        "status"
-      ],
-      "retention": {
-        "rawDetailDays": 30,
-        "dailyAggregates": "long_term"
-      }
+        "status",
+        "feedback",
+        "quality",
+        "keyword",
+        "page",
+        "pageSize"
+      ]
     },
     {
-      "name": "mockKnowledgeQualityData",
+      "name": "mockBadCasesData",
       "shape": "array",
       "endpoint": {
         "method": "GET",
-        "path": "/api/platform/agent-observability/rag-quality"
+        "path": "/api/platform/agent-observability/bad-cases"
       },
       "queryParams": [
-        "timeRange",
+        "range",
         "tenantId",
-        "siteIds",
-        "agentId",
+        "appId",
+        "status",
+        "tagLevel1",
+        "keyword"
+      ]
+    },
+    {
+      "name": "mockEvalDatasetsData",
+      "shape": "array",
+      "endpoint": {
+        "method": "GET",
+        "path": "/api/platform/agent-observability/datasets"
+      },
+      "queryParams": [
+        "appId"
+      ]
+    },
+    {
+      "name": "mockEvaluationRunsData",
+      "shape": "array",
+      "endpoint": {
+        "method": "GET",
+        "path": "/api/platform/agent-observability/eval-runs"
+      },
+      "queryParams": [
+        "appId",
         "status"
-      ],
-      "retention": {
-        "rawDetailDays": 30,
-        "dailyAggregates": "long_term"
-      }
-    }
-  ],
-  "actions": [
+      ]
+    },
     {
-      "handler": "handleFetchPlatformAgentOverview",
+      "name": "mockAgentAssetsData",
+      "shape": "array",
       "endpoint": {
         "method": "GET",
-        "path": "/api/platform/agent-observability/overview"
+        "path": "/api/platform/agent-observability/assets"
       },
-      "requestFrom": "param",
-      "responseShape": "object"
+      "queryParams": [
+        "assetType",
+        "appId",
+        "keyword"
+      ]
     },
     {
-      "handler": "handleFetchTenantList",
+      "name": "mockOpsAlertRulesData",
+      "shape": "array",
       "endpoint": {
         "method": "GET",
-        "path": "/api/platform/agent-observability/tenants"
+        "path": "/api/platform/agent-observability/alert-rules"
       },
-      "requestFrom": "param",
-      "responseShape": "array"
+      "queryParams": [
+        "tenantId",
+        "scope"
+      ]
     },
     {
-      "handler": "handleFetchTenantObservability",
-      "endpoint": {
-        "method": "GET",
-        "path": "/api/platform/agent-observability/tenants/{tenantId}/monitoring"
-      },
-      "requestFrom": "param",
-      "responseShape": "object"
-    },
-    {
-      "handler": "handleFetchTenantRiskTraces",
-      "endpoint": {
-        "method": "GET",
-        "path": "/api/platform/agent-observability/traces"
-      },
-      "requestFrom": "param",
-      "responseShape": "risk-filtered Trace array"
-    },
-    {
-      "handler": "handleUpdateRiskSampleStatus",
-      "endpoint": {
-        "method": "PATCH",
-        "path": "/api/platform/agent-observability/traces/{traceId}/risk"
-      },
-      "requestFrom": "body",
-      "responseShape": "Trace risk analysis"
-    },
-    {
-      "handler": "handleFetchAlertEvents",
+      "name": "mockOpsAlertEventsData",
+      "shape": "array",
       "endpoint": {
         "method": "GET",
         "path": "/api/platform/agent-observability/alert-events"
       },
-      "requestFrom": "param",
-      "responseShape": "array"
+      "queryParams": [
+        "tenantId",
+        "eventStatus"
+      ]
+    },
+    {
+      "name": "mockCostRuleData",
+      "shape": "object",
+      "endpoint": {
+        "method": "GET",
+        "path": "/api/platform/agent-observability/cost-rules"
+      },
+      "queryParams": []
+    },
+    {
+      "name": "mockModelPriceVersionsData",
+      "shape": "array",
+      "endpoint": {
+        "method": "GET",
+        "path": "/api/platform/agent-observability/model-prices"
+      },
+      "queryParams": []
+    },
+    {
+      "name": "mockGateTemplatesData",
+      "shape": "array",
+      "endpoint": {
+        "method": "GET",
+        "path": "/api/platform/agent-observability/gate-templates"
+      },
+      "queryParams": []
+    },
+    {
+      "name": "mockNotifyPoliciesData",
+      "shape": "array",
+      "endpoint": {
+        "method": "GET",
+        "path": "/api/platform/agent-observability/notify-policies"
+      },
+      "queryParams": [
+        "tenantId"
+      ]
+    },
+    {
+      "name": "mockNotifyChannelsData",
+      "shape": "array",
+      "endpoint": {
+        "method": "GET",
+        "path": "/api/platform/agent-observability/notify-channels"
+      },
+      "queryParams": [
+        "tenantId"
+      ]
+    },
+    {
+      "name": "mockEvaluatorLibraryData",
+      "shape": "array",
+      "endpoint": {
+        "method": "GET",
+        "path": "/api/platform/agent-observability/evaluators"
+      },
+      "queryParams": [
+        "category",
+        "method",
+        "keyword"
+      ]
+    },
+    {
+      "name": "mockAgentEvaluatorSelectionsData",
+      "shape": "array",
+      "endpoint": {
+        "method": "GET",
+        "path": "/api/platform/agent-observability/agent-evaluators"
+      },
+      "queryParams": [
+        "agentId"
+      ]
+    },
+    {
+      "name": "mockRiskRulesData",
+      "shape": "array",
+      "endpoint": {
+        "method": "GET",
+        "path": "/api/platform/agent-observability/risk-rules"
+      },
+      "queryParams": []
+    },
+    {
+      "name": "mockAutoAttributionsData",
+      "shape": "array",
+      "endpoint": {
+        "method": "GET",
+        "path": "/api/platform/agent-observability/issues/attributions"
+      },
+      "queryParams": [
+        "tenantId",
+        "appId"
+      ]
     }
   ],
-  "dataSourceNote": "N13 固定遵循平台→客户→Agent Session→Session Trace→Trace 详情→Observation/Score 层级。风险等级、诊断、人工质检和解决状态直接挂载在 Trace 上；风险样本页只是风险 Trace 筛选。客户可见页面不展示负责人、Dataset、外部原始 Trace、版本或环境配置。 Session、Trace、Generation、Tool、Retriever 和单条 Score 明细默认保留 30 天；日聚合基础计数、样本量、分数和及可合并分布长期保留。Session 列表、Session 详情和 Trace 详情必须展示该限制。",
+  "actions": [
+    {
+      "handler": "handleFetchOpsOverview",
+      "description": "获取运营总览（按应用 / 按租户聚合）",
+      "endpoint": {
+        "method": "GET",
+        "path": "/api/platform/agent-observability/overview"
+      },
+      "requestFrom": "param",
+      "responseShape": "object"
+    },
+    {
+      "handler": "handleFetchApps",
+      "description": "获取应用列表与聚合指标",
+      "endpoint": {
+        "method": "GET",
+        "path": "/api/platform/agent-observability/apps"
+      },
+      "requestFrom": "param",
+      "responseShape": "array"
+    },
+    {
+      "handler": "handleFetchAppDetail",
+      "description": "获取应用详情（智能体拓扑、趋势、模型与成本）",
+      "endpoint": {
+        "method": "GET",
+        "path": "/api/platform/agent-observability/apps/{appId}"
+      },
+      "requestFrom": "param",
+      "responseShape": "object"
+    },
+    {
+      "handler": "handleFetchAgentOpsDetail",
+      "description": "获取智能体详情（运行、工具与 Skill、模型、版本）",
+      "endpoint": {
+        "method": "GET",
+        "path": "/api/platform/agent-observability/apps/{appId}/agents/{agentId}"
+      },
+      "requestFrom": "param",
+      "responseShape": "object"
+    },
+    {
+      "handler": "handleFetchOpsTenants",
+      "description": "获取租户列表与聚合指标",
+      "endpoint": {
+        "method": "GET",
+        "path": "/api/platform/agent-observability/tenants"
+      },
+      "requestFrom": "param",
+      "responseShape": "array"
+    },
+    {
+      "handler": "handleFetchOpsTenantDetail",
+      "description": "获取租户详情（已开通应用、成本与风险）",
+      "endpoint": {
+        "method": "GET",
+        "path": "/api/platform/agent-observability/tenants/{tenantId}"
+      },
+      "requestFrom": "param",
+      "responseShape": "object"
+    },
+    {
+      "handler": "handleFetchSessions",
+      "description": "获取会话列表",
+      "endpoint": {
+        "method": "GET",
+        "path": "/api/platform/agent-observability/sessions"
+      },
+      "requestFrom": "param",
+      "responseShape": "array"
+    },
+    {
+      "handler": "handleFetchTraces",
+      "description": "获取 Trace 列表",
+      "endpoint": {
+        "method": "GET",
+        "path": "/api/platform/agent-observability/traces"
+      },
+      "requestFrom": "param",
+      "responseShape": "array"
+    },
+    {
+      "handler": "handleFetchSessionDetail",
+      "description": "获取会话详情与全部轮次",
+      "endpoint": {
+        "method": "GET",
+        "path": "/api/platform/agent-observability/sessions/{sessionId}"
+      },
+      "requestFrom": "param",
+      "responseShape": "object"
+    },
+    {
+      "handler": "handleFetchTraceDetail",
+      "description": "获取 Trace 完整 Span 树",
+      "endpoint": {
+        "method": "GET",
+        "path": "/api/platform/agent-observability/traces/{traceId}"
+      },
+      "requestFrom": "param",
+      "responseShape": "object"
+    },
+    {
+      "handler": "handleFetchCostAnalysis",
+      "description": "获取 Token 与成本分析",
+      "endpoint": {
+        "method": "GET",
+        "path": "/api/platform/agent-observability/cost"
+      },
+      "requestFrom": "param",
+      "responseShape": "object"
+    },
+    {
+      "handler": "handleFetchModelUsage",
+      "description": "获取模型调用统计",
+      "endpoint": {
+        "method": "GET",
+        "path": "/api/platform/agent-observability/models/usage"
+      },
+      "requestFrom": "param",
+      "responseShape": "array"
+    },
+    {
+      "handler": "handleExportCostReport",
+      "description": "导出成本账单",
+      "endpoint": {
+        "method": "POST",
+        "path": "/api/platform/agent-observability/cost/export"
+      },
+      "requestFrom": "param",
+      "responseShape": "none"
+    },
+    {
+      "handler": "handleFetchIssues",
+      "description": "获取问题样本（带风险分析的 Trace）",
+      "endpoint": {
+        "method": "GET",
+        "path": "/api/platform/agent-observability/issues"
+      },
+      "requestFrom": "param",
+      "responseShape": "array"
+    },
+    {
+      "handler": "handleCreateBadCase",
+      "description": "将 Trace 加入 Bad case 库（含归因标签与期望输出）",
+      "endpoint": {
+        "method": "POST",
+        "path": "/api/platform/agent-observability/bad-cases"
+      },
+      "requestFrom": "form",
+      "responseShape": "object"
+    },
+    {
+      "handler": "handleFetchBadCases",
+      "description": "获取 Bad case 列表",
+      "endpoint": {
+        "method": "GET",
+        "path": "/api/platform/agent-observability/bad-cases"
+      },
+      "requestFrom": "param",
+      "responseShape": "array"
+    },
+    {
+      "handler": "handleUpdateBadCase",
+      "description": "更新 Bad case 状态与修复版本",
+      "endpoint": {
+        "method": "PATCH",
+        "path": "/api/platform/agent-observability/bad-cases/{caseId}"
+      },
+      "requestFrom": "param",
+      "responseShape": "none"
+    },
+    {
+      "handler": "handleFetchEvalRunList",
+      "description": "获取评测运行列表",
+      "endpoint": {
+        "method": "GET",
+        "path": "/api/platform/agent-observability/eval-runs"
+      },
+      "requestFrom": "param",
+      "responseShape": "array"
+    },
+    {
+      "handler": "handleFetchEvalRunDetail",
+      "description": "获取评测运行详情（逐项门禁与逐条样本对比）",
+      "endpoint": {
+        "method": "GET",
+        "path": "/api/platform/agent-observability/eval-runs/{runId}"
+      },
+      "requestFrom": "param",
+      "responseShape": "object"
+    },
+    {
+      "handler": "handleCreateEvalRun",
+      "description": "创建评测运行（数据集 × 基线版本 × 目标版本）",
+      "endpoint": {
+        "method": "POST",
+        "path": "/api/platform/agent-observability/eval-runs"
+      },
+      "requestFrom": "form",
+      "responseShape": "object"
+    },
+    {
+      "handler": "handleFetchAssets",
+      "description": "获取 Agent 资产列表",
+      "endpoint": {
+        "method": "GET",
+        "path": "/api/platform/agent-observability/assets"
+      },
+      "requestFrom": "param",
+      "responseShape": "array"
+    },
+    {
+      "handler": "handleFetchAssetDetail",
+      "description": "获取资产版本详情",
+      "endpoint": {
+        "method": "GET",
+        "path": "/api/platform/agent-observability/assets/{assetId}"
+      },
+      "requestFrom": "param",
+      "responseShape": "object"
+    },
+    {
+      "handler": "handleMoveAssetLabel",
+      "description": "移动资产版本标签（发布到生产 / 预发、回滚）",
+      "endpoint": {
+        "method": "PATCH",
+        "path": "/api/platform/agent-observability/assets/{assetId}/labels"
+      },
+      "requestFrom": "param",
+      "responseShape": "none"
+    },
+    {
+      "handler": "handleCreateAssetDraft",
+      "description": "基于版本创建草稿",
+      "endpoint": {
+        "method": "POST",
+        "path": "/api/platform/agent-observability/assets/{assetId}/versions"
+      },
+      "requestFrom": "param",
+      "responseShape": "object"
+    },
+    {
+      "handler": "handleFetchOpsAlerts",
+      "description": "获取告警规则与事件",
+      "endpoint": {
+        "method": "GET",
+        "path": "/api/platform/agent-observability/alerts"
+      },
+      "requestFrom": "param",
+      "responseShape": "object"
+    },
+    {
+      "handler": "handleCreateOpsAlertRule",
+      "description": "新建告警规则（含级别，通知方式由级别策略决定）",
+      "endpoint": {
+        "method": "POST",
+        "path": "/api/platform/agent-observability/alert-rules"
+      },
+      "requestFrom": "form",
+      "responseShape": "object"
+    },
+    {
+      "handler": "handleSubmitIssueDisposition",
+      "description": "提交问题样本处置（补充知识库 / 转 Bad case / 研发工单 / 通知租户 / 无需处理）",
+      "endpoint": {
+        "method": "POST",
+        "path": "/api/platform/agent-observability/issues/{traceId}/disposition"
+      },
+      "requestFrom": "form",
+      "responseShape": "object"
+    },
+    {
+      "handler": "handleUpdateIssueStage",
+      "description": "更新问题样本处置进度（进入验证 / 验证通过关闭 / 验证失败重新处置）",
+      "endpoint": {
+        "method": "PATCH",
+        "path": "/api/platform/agent-observability/issues/{traceId}/stage"
+      },
+      "requestFrom": "param",
+      "responseShape": "none"
+    },
+    {
+      "handler": "handleSaveCostRules",
+      "description": "保存成本规则（缓存计费、分摊、外部调用费、汇率）",
+      "endpoint": {
+        "method": "PUT",
+        "path": "/api/platform/agent-observability/cost-rules"
+      },
+      "requestFrom": "form",
+      "responseShape": "none"
+    },
+    {
+      "handler": "handleSaveModelPrice",
+      "description": "新增模型价格版本",
+      "endpoint": {
+        "method": "POST",
+        "path": "/api/platform/agent-observability/model-prices"
+      },
+      "requestFrom": "form",
+      "responseShape": "object"
+    },
+    {
+      "handler": "handlePreviewCostRules",
+      "description": "按新规则试算成本",
+      "endpoint": {
+        "method": "POST",
+        "path": "/api/platform/agent-observability/cost-rules/preview"
+      },
+      "requestFrom": "param",
+      "responseShape": "object"
+    },
+    {
+      "handler": "handleSaveAgentEvaluators",
+      "description": "保存智能体选用的评分项（从评分标准库勾选 + 权重 + 抽样）",
+      "endpoint": {
+        "method": "PUT",
+        "path": "/api/platform/agent-observability/agent-evaluators/{agentId}"
+      },
+      "requestFrom": "form",
+      "responseShape": "none"
+    },
+    {
+      "handler": "handleSaveRiskRules",
+      "description": "保存风险识别规则",
+      "endpoint": {
+        "method": "PUT",
+        "path": "/api/platform/agent-observability/risk-rules"
+      },
+      "requestFrom": "form",
+      "responseShape": "none"
+    },
+    {
+      "handler": "handleConfirmAttribution",
+      "description": "确认或修改自动归因",
+      "endpoint": {
+        "method": "PATCH",
+        "path": "/api/platform/agent-observability/issues/{traceId}/attribution"
+      },
+      "requestFrom": "param",
+      "responseShape": "none"
+    },
+    {
+      "handler": "handleSaveGateTemplate",
+      "description": "保存发布门禁模板",
+      "endpoint": {
+        "method": "PUT",
+        "path": "/api/platform/agent-observability/gate-templates/{templateId}"
+      },
+      "requestFrom": "form",
+      "responseShape": "none"
+    },
+    {
+      "handler": "handleSaveNotifyPolicies",
+      "description": "保存告警通知策略（级别 × 渠道 × 发送时机）",
+      "endpoint": {
+        "method": "PUT",
+        "path": "/api/platform/agent-observability/notify-policies"
+      },
+      "requestFrom": "form",
+      "responseShape": "none"
+    },
+    {
+      "handler": "handleSaveNotifyChannel",
+      "description": "新增告警接收渠道（企业微信群机器人 / 邮件）",
+      "endpoint": {
+        "method": "POST",
+        "path": "/api/platform/agent-observability/notify-channels"
+      },
+      "requestFrom": "form",
+      "responseShape": "object"
+    },
+    {
+      "handler": "handleTestNotifyChannel",
+      "description": "发送测试通知",
+      "endpoint": {
+        "method": "POST",
+        "path": "/api/platform/agent-observability/notify-channels/{channelId}/test"
+      },
+      "requestFrom": "param",
+      "responseShape": "none"
+    }
+  ],
+  "reusedActions": {
+    "file": "src/pages/agent-observability/actions.ts",
+    "handlers": [
+      "handleSubmitQualityReview",
+      "handleUpdateRiskSampleStatus",
+      "handleCreateFaqEntry",
+      "handleUploadKnowledgeDocument",
+      "handleRecheckKnowledgeGap",
+      "handleToggleAlertRule",
+      "handleUpdateAlertEvent",
+      "handleFetchToolMetrics"
+    ]
+  },
+  "viewerScope": {
+    "note": "平台管理员与租户使用同一套页面；租户视角为固定规则，不提供配置。所有接口按登录身份强制注入 tenantId。",
+    "tenantVisible": [
+      "本租户已开通应用及其全部智能体的运行、质量、Token 与模型",
+      "本租户会话、Trace 与调用链（系统提示词正文除外）",
+      "问题样本处理与 Bad case 反馈",
+      "Bad case 修复版本与回归结果",
+      "版本号、发布时间与变更说明",
+      "本租户范围告警"
+    ],
+    "platformOnly": [
+      "租户列表与租户维度",
+      "成本金额与模型单价",
+      "Prompt / Skill 正文、Diff 与资产编辑",
+      "评测与实验",
+      "仅平台行业知识",
+      "全平台与模型级告警",
+      "跨租户工具质量中心"
+    ]
+  },
+  "dataSourceNote": "层级：平台 → 租户 → 应用 → 智能体（主 / 子 / 后台）→ 会话 → Trace → Span（AGENT / LLM / TOOL / RETRIEVER / EMBEDDING / SKILL）。比率均由分子 / 分母重新计算；请求类指标在未限定智能体时只统计入口智能体；会话只记在入口智能体上。原始会话与 Trace 保留 30 天，按天聚合事实表长期保留。",
   "externalServices": {
-    "langfuse": "http://172.25.171.180:3001/project/cmqt6lurb0006pf08lzsznwyx",
+    "langfuse": "http://172.25.171.180:3001",
     "agentBackend": "agent-backend /api/platform/agent-observability/*"
-  }
+  },
+  "rulesDocument": "document/N13智能体运营规则说明.md",
+  "evaluatorChecklist": "document/N13评分标准清单.md"
 }

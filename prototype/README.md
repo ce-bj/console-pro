@@ -64,19 +64,26 @@ npm run preview
 
 三层模型：**知识资产 → 数据源**（运营可增删改，归属一个板块）**→ 知识板块**（内置 6 类，决定处理方式）。
 
-### 智能体运营（N13，面向平台运营的可观测与质量治理后台）
+### 智能体运营（N13，平台管理员 / 租户共用的智能体运营后台）
 
-左侧导航「⑧ 平台运营」分组 → **N13 智能体运营**，路由前缀 `/platform/agent-observability`：
+左侧导航「产品后台（内部）」分组 → **N13 智能体运营**，路由前缀 `/platform/agent-observability`。顶部可切换“平台管理员 / 租户视角”和时间范围；租户视角使用同一套页面，按固定规则隐藏租户维度、成本金额、Prompt 正文与评测入口（点“租户可见范围”查看）。
+
+层级：平台 → 租户 → 应用（如智能客服PRO、AI 运营助手）→ 智能体（主 / 子 / 后台）→ 会话 → Trace → Span。
 
 | 路由 | 页面 |
 |------|------|
-| `/platform/agent-observability` | 多租户 / 多智能体总览 |
-| `/platform/agent-observability/tools` | 工具质量中心 |
-| `/platform/agent-observability/tenants/:tenantId` | 租户详情 |
-| `.../agents/:agentId/sessions/:sessionId` | 会话详情 |
-| `.../sessions/:sessionId/traces/:traceId` | Trace 详情 |
-| `.../agents/:agentId/quality-reviews` | 质量评审 |
-| `.../agents/:agentId/alerts` | 告警治理 |
+| `/platform/agent-observability` | 运营总览（按应用 / 按租户） |
+| `/apps`、`/apps/:appId`、`/apps/:appId/agents/:agentId` | 应用与智能体：概览、调用拓扑、会话与 Trace、质量、成本与模型、版本 |
+| `/tenants`、`/tenants/:tenantId` | 租户（仅平台） |
+| `/traces`、`/sessions/:sessionId`、`/traces/:traceId` | 会话与 Trace；Trace 详情含调用树 + 时间线、推理轨迹、链路分析 |
+| `/cost` | 成本与模型（租户视角为 Token 与模型） |
+| `/quality/issues`、`/quality/badcases` | 问题样本、Bad case 库 |
+| `/quality/evals`、`/quality/evals/:runId` | 评测与实验（仅平台） |
+| `/assets`、`/assets/:assetId` | Prompt / Skill / 模型配置 / 工具集的版本、Diff 与发布（仅平台） |
+| `/alerts` | 告警规则与事件 |
+| `/tools` | 工具质量中心（仅平台） |
+
+旧版 `/tenants/:tenantId/agents/:agentId/...` 深链会自动重定向到新路由。接口映射见 `N13-page.meta.json`。
 
 > 其余 N1/N2/N6-N12 等页面仍在原型中可访问（访客洞察、线索池、客户 360、对话工作台等），但不是本次说明的重点，直接从左侧导航进入即可。
 
