@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import ProfileKnowledgeLinks from './ProfileKnowledgeLinks';
 import ProfileSourceAction from './ProfileSourceAction';
 import { resolveProfileEvidence } from './profileKnowledge';
@@ -7,37 +7,60 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
+import { Switch } from '@/components/ui/switch';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from '@/components/ui/dialog';
-import { mockPortalSites } from './data';
-import { mockWebsiteProfilesData as initialProfiles, PROFILE_GROUPS, reconcileWebsiteProfiles, regenerateFields, buildProfilePromptContext, saveManualProfileField,
+import { mockPortalSites, mockEnterpriseIndustryConfig, industryLabel } from './data';
+import { mockKnowledgeProfileData, mockProfileDirectResultsData, mockProfileSummaryResultsData, PROFILE_GROUPS, buildProfilePromptContext, saveManualProfileField,
   addProfileGroup, editProfileGroup, removeProfileGroup, addProfileField, editProfileField, removeProfileField,
-  profileFieldKind, profileFieldStatus, PROFILE_FIELD_KIND_DESC, PROFILE_STATUS_LABEL, mockProfileUpdateLogsData, isDirectField,
-  resolveProfileConflict, applyProfileSuggestion,
-  type ProfileField, type ProfileGenerationScope, type ProfileFieldKind } from './websiteProfile';
+  profileFieldKind, profileFieldStatus, PROFILE_FIELD_KIND_DESC, PROFILE_FIELD_KINDS, PROFILE_STATUS_LABEL, isDirectField, isFixedGroup,
+  resolveProfileConflict, applyProfileResults, applyDirectResults, profileFieldsForSite, directFieldIds, summaryFieldIds, setProfileGroupEnabled, isGroupEnabled, isProfileGenerated,
+  CERT_FIELD_ID, CERT_LIST_LIMIT, INDUSTRY_FIELD_ID,
+  type KnowledgeProfile, type ProfileField, type ProfileFieldResult, type ProfileFieldStatus, type ProfileGenerationScope, type ProfileFieldKind, type ProfileGroup } from './websiteProfile';
 
-const KIND_CLS: Record<ProfileFieldKind, string> = { 直取: 'bg-sky-50 text-sky-700', 总结: 'bg-violet-50 text-violet-700', 手动: 'bg-amber-50 text-amber-700' };
-type StatusFilter = 'all' | 'ready' | 'missing' | 'pending' | 'conflict' | 'error' | 'stale';
-const STATUS_FILTER_LABEL: Record<StatusFilter, string> = { all: '全部状态', ready: '可用', missing: '资料不足', pending: '知识学习中', conflict: '来源冲突', error: '读取失败', stale: '可能过期' };
-// DataSlot: 画像自动更新记录
-const mockUpdateLogsData = mockProfileUpdateLogsData;
+const KIND_CLS: Record<ProfileFieldKind, string> = { 直取: 'bg-sky-50 text-sky-700', AI总结: 'bg-violet-50 text-violet-700', 手动: 'bg-amber-50 text-amber-700' };
+type StatusFilter = 'all' | ProfileFieldStatus;
+const STATUS_FILTER_LABEL: Record<StatusFilter, string> = { all: '全部状态', ready: '可用', missing: '资料不足', pending: '知识学习中', conflict: '来源冲突', error: '读取失败' };
+// 旧链接中的分组名映射到当前分组
+const LEGACY_GROUPS: Record<string, string> = { 品牌信息: '品牌', 荣誉与资质: '资质证书', 案例与客户: '真实客户案例', 联系与咨询: '公司信息', 联系方式与地址: '公司信息' };
 
-// DataSlot: 当前账号有权访问的门户与各门户知识画像。
-const mockProfilesData = initialProfiles;
-const profileTemplates = initialProfiles.map(profile => ({ ...profile, groups: profile.groups.map(group => ({ ...group })), fields: profile.fields.map(field => ({ ...field })) }));
+// DataSlot: 知识画像（各门户共用；直取字段按门户保存）。未生成时字段为空。
+const mockProfileData = mockKnowledgeProfileData;
+// DataSlot: 后台同步接口按门户返回的直取结果（原型示例）
+const mockDirectResultsData = mockProfileDirectResultsData;
+// DataSlot: AI 总结接口返回的结果（原型示例，各门户共用）
+const mockSummaryResultsData = mockProfileSummaryResultsData;
+// DataSlot: 企业行业配置（知识资产目录 → 行业知识使用范围），画像“所属行业”取主行业
+const mockIndustryConfigData = mockEnterpriseIndustryConfig;
+// DataSlot: 当前账号有权访问的门户（只用于切换查看直取字段）
 const mockSitesData = mockPortalSites;
 type Editor = { field: ProfileField; draft: string };
 type ConfigEditor = { kind: 'group' | 'field'; id?: string; title: string; description: string };
 type DeleteTarget = { kind: 'group' | 'field'; id: string; title: string };
+const now = () => new Date().toLocaleString('zh-CN', { hour12: false });
+const wait = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
+
+// 直取结果：后台按门户返回的字段 + 企业级的所属行业（各门户相同）
+function directResults(): Record<string, Record<string, ProfileFieldResult>> {
+  const main = mockIndustryConfigData.main;
+  return Object.fromEntries(mockSitesData.map(item => [item.id, { ...(mockDirectResultsData[item.id] || {}), [INDUSTRY_FIELD_ID]: { value: main ? industryLabel(main) : '' } }]));
+}
+// 原型：AI 总结只采用知识库中仍可用的依据；依据失效时该字段按资料不足处理。
+function summaryResults(): Record<string, ProfileFieldResult> {
+  return Object.fromEntries(Object.entries(mockSummaryResultsData).map(([id, result]) => {
+    if (!result.value) return [id, result];
+    const usable = !!result.evidence?.length && result.evidence.every(ref => resolveProfileEvidence(ref)?.eligible);
+    return [id, usable ? result : { value: '' }];
+  }));
+}
 
 export default function WebsiteKnowledgeProfile() {
   const [params] = useSearchParams();
-  const [profiles, setProfiles] = useState(() => reconcileWebsiteProfiles(mockProfilesData, profileTemplates));
+  const [profile, setProfile] = useState<KnowledgeProfile>(() => ({ ...mockProfileData }));
   const [siteId, setSiteId] = useState(mockSitesData.some(site => site.id === params.get('profileSite')) ? params.get('profileSite')! : mockSitesData[0].id);
-  const [group, setGroup] = useState(() => mockProfilesData.find(item => item.siteId === siteId)?.groups.some(item => item.title === params.get('profileGroup')) ? params.get('profileGroup')! : PROFILE_GROUPS[0]);
+  const [group, setGroup] = useState(() => { const name = params.get('profileGroup') || ''; return LEGACY_GROUPS[name] || name || PROFILE_GROUPS[0]; });
   const [kindFilter, setKindFilter] = useState<'all' | ProfileFieldKind>('all');
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
-  const [logOpen, setLogOpen] = useState(false);
   const [editor, setEditor] = useState<Editor | null>(null);
   const [contentError, setContentError] = useState('');
   const [configEditor, setConfigEditor] = useState<ConfigEditor | null>(null);
@@ -46,56 +69,98 @@ export default function WebsiteKnowledgeProfile() {
   const [confirmGenerate, setConfirmGenerate] = useState(false);
   const [generateTarget, setGenerateTarget] = useState<string | undefined>();
   const [generateScope, setGenerateScope] = useState<ProfileGenerationScope>('system');
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useState<'' | 'generate' | 'sync' | 'regenerate'>('');
   const [notice, setNotice] = useState('');
-  useEffect(() => {
-    setProfiles(current => reconcileWebsiteProfiles(current, profileTemplates));
-    setGroup(current => profiles.find(item => item.siteId === siteId)?.groups.some(item => item.title === current) ? current : ({ 品牌信息: '品牌', 荣誉与资质: '资质证书', 案例与客户: '真实客户案例', 联系与咨询: '联系方式与地址' }[current] || PROFILE_GROUPS[0]));
-  }, [siteId]);
-  useEffect(() => { mockProfilesData.splice(0, mockProfilesData.length, ...profiles); }, [profiles]);
-  const profile = reconcileWebsiteProfiles(profiles, profileTemplates).find(item => item.siteId === siteId)!;
+  useEffect(() => { Object.assign(mockProfileData, profile); }, [profile]);
   const site = mockSitesData.find(item => item.id === siteId)!;
-  const selectedGroup = profile.groups.find(item => item.title === group);
-  const filled = profile.fields.filter(field => profileFieldStatus(field) === 'ready').length;
+  const generated = isProfileGenerated(profile);
+  // 当前门户看到的画像：共用字段 + 该门户的直取值
+  const viewFields = profileFieldsForSite(profile, siteId);
+  const groupOf = (title: string) => profile.groups.find(item => item.title === title);
+  const enabledField = (field: ProfileField) => isGroupEnabled(groupOf(field.group));
+  const available = viewFields.filter(field => enabledField(field) && profileFieldStatus(field) === 'ready').length;
   const manualCount = profile.fields.filter(field => field.manual).length;
-  const matchStatus = (field: ProfileField) => statusFilter === 'all' || (statusFilter === 'stale' ? !!field.stale : profileFieldStatus(field) === statusFilter);
-  const matchKind = (field: ProfileField) => kindFilter === 'all' || profileFieldKind(field) === kindFilter;
-  const fields = profile.fields.filter(field => field.group === group && matchKind(field) && matchStatus(field));
-  const countStatus = (status: StatusFilter) => profile.fields.filter(field => status === 'stale' ? field.stale : profileFieldStatus(field) === status).length;
-  const siteLogs = mockUpdateLogsData.filter(log => log.siteId === siteId);
-  // ACTION: 解决来源冲突（采用所选候选值）[PATCH] /api/kb/website-profile/fields/{id}/conflict
+  const summaryCount = summaryFieldIds(profile, 'all').length;
+  const disabledGroups = profile.groups.filter(item => !isGroupEnabled(item)).length;
+  const countStatus = (status: ProfileFieldStatus) => viewFields.filter(field => profileFieldStatus(field) === status).length;
+  // 筛选放在顶部，对所有分组生效：只显示有匹配字段的分组
+  const filtering = kindFilter !== 'all' || statusFilter !== 'all';
+  const matchField = (field: ProfileField) => (kindFilter === 'all' || profileFieldKind(field) === kindFilter) && (statusFilter === 'all' || profileFieldStatus(field) === statusFilter);
+  const visibleGroups = filtering ? profile.groups.filter(item => viewFields.some(field => field.group === item.title && matchField(field))) : profile.groups;
+  const activeGroup = visibleGroups.find(item => item.title === group) || visibleGroups[0];
+  const fields = activeGroup ? viewFields.filter(field => field.group === activeGroup.title && matchField(field)) : [];
+  const updateProfile = (next: KnowledgeProfile) => setProfile(next);
+
+  // ACTION: 切换门户，读取该门户的直取字段 [GET] /api/kb/knowledge-profile/direct
+  function handleSwitchPortal(id: string) {
+    setSiteId(id); setEditor(null); setNotice('');
+  }
+  // ACTION: 首次生成知识画像（所有门户后台同步 + AI 总结一份）[POST] /api/kb/knowledge-profile/generate
+  async function handleGenerateProfile() {
+    if (busy) return;
+    const task = buildProfilePromptContext(profile, 'all');
+    setBusy('generate'); setNotice('正在读取各门户后台信息，并由 AI 总结知识库内容…');
+    await wait(800);
+    const time = now();
+    setProfile(current => ({ ...current, updatedAt: time, syncedAt: time,
+      direct: applyDirectResults(current.direct, mockSitesData.map(item => item.id), directFieldIds(current), directResults()),
+      fields: applyProfileResults(current.fields, new Set(summaryFieldIds(current, 'all')), summaryResults()) }));
+    setBusy(''); setNotice(`知识画像已生成：后台同步 ${mockSitesData.length} 个门户的直取字段，AI 总结 ${task.targetFieldIds.length} 项。`);
+  }
+  // ACTION: 后台同步直取字段（全部 = 所有门户；单字段 = 当前门户）[POST] /api/kb/knowledge-profile/sync
+  async function handleSyncDirect(fieldId?: string) {
+    if (busy) return;
+    // 所属行业是企业级设置，单字段同步也更新所有门户
+    const siteIds = fieldId && fieldId !== INDUSTRY_FIELD_ID ? [siteId] : mockSitesData.map(item => item.id);
+    const ids = directFieldIds(profile).filter(id => !fieldId || id === fieldId);
+    setBusy('sync'); setNotice('正在通过后台接口同步…');
+    await wait(500);
+    setProfile(current => ({ ...current, syncedAt: fieldId ? current.syncedAt : now(), direct: applyDirectResults(current.direct, siteIds, ids, directResults()) }));
+    setBusy(''); setNotice(fieldId ? fieldId === INDUSTRY_FIELD_ID ? '已重新读取所属行业（各门户相同）。' : `已重新同步${site.name}的该字段。` : `已通过后台接口同步 ${siteIds.length} 个门户的直取字段（公司名称、公司介绍、主营行业、所属行业、资质证书）。`);
+  }
+  // ACTION: 重新生成 AI 总结（各门户共用）[POST] /api/kb/knowledge-profile/regenerate
+  async function handleRegenerate(fieldId?: string, scope: ProfileGenerationScope = 'system') {
+    if (busy) return;
+    const task = buildProfilePromptContext(profile, scope, fieldId);
+    const ids = new Set(task.targetFieldIds);
+    setConfirmGenerate(false);
+    if (ids.size === 0) { setNotice('没有需要重新生成的 AI 总结字段。'); return; }
+    setBusy('regenerate'); setNotice('正在由 AI 总结知识库内容…');
+    await wait(600);
+    // 原型复用可追溯示例结果，正式服务接收 task 中的动态标题、描述后取数生成。
+    setProfile(current => ({ ...current, updatedAt: fieldId ? current.updatedAt : now(), fields: applyProfileResults(current.fields, ids, summaryResults()) }));
+    setBusy(''); setNotice(fieldId ? '已重新生成，缺少依据时留空。' : scope === 'system' ? `已重新生成 ${ids.size} 项 AI 总结，手动内容已保留。` : `已重新生成 ${ids.size} 项 AI 总结（含手动内容），缺少依据的字段为空。`);
+  }
+  // ACTION: 启用 / 禁用整个分组 [PATCH] /api/kb/knowledge-profile/groups/{id}/enabled
+  function handleToggleGroup(item: ProfileGroup, enabled: boolean) {
+    updateProfile(setProfileGroupEnabled(profile, item.id, enabled));
+    setNotice(enabled ? `「${item.title}」已启用，组内可用内容提供给智能体。` : `「${item.title}」已禁用，组内内容保留，但不再提供给智能体。`);
+  }
+  // ACTION: 解决来源冲突（采用所选候选值）[PATCH] /api/kb/knowledge-profile/fields/{id}/conflict
   function handleResolveConflict(field: ProfileField, value: string) {
-    setProfiles(current => current.map(item => item.siteId === siteId ? resolveProfileConflict(profile, field.id, value) : item));
+    updateProfile(resolveProfileConflict(profile, field.id, value));
     setNotice(`「${field.label}」已采用所选内容，冲突已解决。`);
-  }
-  // ACTION: 处理手动字段的建议更新（采纳 / 忽略）[PATCH] /api/kb/website-profile/fields/{id}/suggestion
-  function handleSuggestion(field: ProfileField, accept: boolean) {
-    setProfiles(current => current.map(item => item.siteId === siteId ? applyProfileSuggestion(profile, field.id, accept) : item));
-    setNotice(accept ? `「${field.label}」已采纳建议更新，仍为手动维护。` : `已忽略「${field.label}」的建议更新，保留原内容。`);
-  }
-  // ACTION: 获取门户知识画像 [GET] /api/kb/website-profile
-  function handleFetchProfile(id: string) {
-    setSiteId(id); setEditor(null); setConfigEditor(null); setDeleteTarget(null); setNotice(''); setKindFilter('all'); setStatusFilter('all');
   }
   function openContentEditor(field: ProfileField) {
     setEditor({ field, draft: field.value }); setContentError('');
   }
-  // ACTION: 手动保存画像内容 [PATCH] /api/kb/website-profile/fields/{id}/content
+  // ACTION: 手动保存画像内容 [PATCH] /api/kb/knowledge-profile/fields/{id}/content
   function handleSaveProfileContent() {
     if (!editor) return;
     try {
-      const next = saveManualProfileField(profile, editor.field.id, editor.draft);
-      setProfiles(current => current.map(item => item.siteId === siteId ? next : item));
+      updateProfile(saveManualProfileField(profile, editor.field.id, editor.draft));
       setEditor(null); setNotice('内容已保存，标记为手动维护。');
     } catch (error) {
       setContentError(error instanceof Error ? error.message : '保存失败，请重试');
     }
   }
-  function requestRegeneration(field?: ProfileField) {
-    if (field && !field.manual) { void handleRegenerate(field.id); return; }
-    setGenerateTarget(field?.id);
-    setGenerateScope(field ? 'all' : 'system');
-    setConfirmGenerate(true);
+  function requestFieldUpdate(field: ProfileField) {
+    if (isDirectField(field)) { void handleSyncDirect(field.id); return; }
+    if (!field.manual) { void handleRegenerate(field.id, 'all'); return; }
+    setGenerateTarget(field.id); setGenerateScope('all'); setConfirmGenerate(true);
+  }
+  function requestRegenerateAll() {
+    setGenerateTarget(undefined); setGenerateScope('system'); setConfirmGenerate(true);
   }
   function openConfig(kind: ConfigEditor['kind'], id?: string) {
     const item = kind === 'group' ? profile.groups.find(group => group.id === id) : profile.fields.find(field => field.id === id);
@@ -103,14 +168,14 @@ export default function WebsiteKnowledgeProfile() {
     setConfigError('');
   }
   function saveConfig(operation: 'create' | 'edit') {
-    if (!configEditor) return;
+    if (!configEditor || !activeGroup && configEditor.kind === 'field') return;
     const { kind, id, title, description } = configEditor;
     try {
       const next = kind === 'group'
         ? operation === 'create' ? addProfileGroup(profile, crypto.randomUUID(), title, description) : editProfileGroup(profile, id!, title, description)
-        : operation === 'create' ? addProfileField(profile, crypto.randomUUID(), group, title, description) : editProfileField(profile, id!, title, description);
-      setProfiles(current => current.map(item => item.siteId === siteId ? next : item));
-      if (kind === 'group') setGroup(title.trim());
+        : operation === 'create' ? addProfileField(profile, crypto.randomUUID(), activeGroup!.title, title, description) : editProfileField(profile, id!, title, description);
+      updateProfile(next);
+      if (kind === 'group') { setGroup(title.trim()); setKindFilter('all'); setStatusFilter('all'); }
       setConfigEditor(null);
       setConfigError('');
       setNotice(`画像${kind === 'group' ? '分组' : '字段'}已${operation === 'create' ? '新增' : '更新'}。`);
@@ -118,156 +183,162 @@ export default function WebsiteKnowledgeProfile() {
       setConfigError(error instanceof Error ? error.message : '保存失败，请重试');
     }
   }
-  // ACTION: 新增画像分组 [POST] /api/kb/website-profile/groups
+  // ACTION: 新增画像分组 [POST] /api/kb/knowledge-profile/groups
   function handleCreateProfileGroup() {
     saveConfig('create');
   }
-  // ACTION: 编辑画像分组 [PATCH] /api/kb/website-profile/groups/{id}
+  // ACTION: 编辑画像分组 [PATCH] /api/kb/knowledge-profile/groups/{id}
   function handleUpdateProfileGroup() {
     saveConfig('edit');
   }
-  // ACTION: 删除画像分组 [DELETE] /api/kb/website-profile/groups/{id}
+  // ACTION: 删除画像分组 [DELETE] /api/kb/knowledge-profile/groups/{id}
   function handleDeleteProfileGroup() {
     if (!deleteTarget) return;
-    const next = removeProfileGroup(profile, deleteTarget.id);
-    setProfiles(current => current.map(item => item.siteId === siteId ? next : item));
+    updateProfile(removeProfileGroup(profile, deleteTarget.id));
     setGroup(PROFILE_GROUPS[0]); setDeleteTarget(null); setNotice('自定义分组及组内字段已删除。');
   }
-  // ACTION: 新增画像字段 [POST] /api/kb/website-profile/fields
+  // ACTION: 新增画像字段 [POST] /api/kb/knowledge-profile/fields
   function handleCreateProfileField() {
     saveConfig('create');
   }
-  // ACTION: 编辑画像字段 [PATCH] /api/kb/website-profile/fields/{id}
+  // ACTION: 编辑画像字段 [PATCH] /api/kb/knowledge-profile/fields/{id}
   function handleUpdateProfileField() {
     saveConfig('edit');
   }
-  // ACTION: 删除画像字段 [DELETE] /api/kb/website-profile/fields/{id}
+  // ACTION: 删除画像字段 [DELETE] /api/kb/knowledge-profile/fields/{id}
   function handleDeleteProfileField() {
     if (!deleteTarget) return;
-    const next = removeProfileField(profile, deleteTarget.id);
-    setProfiles(current => current.map(item => item.siteId === siteId ? next : item));
+    updateProfile(removeProfileField(profile, deleteTarget.id));
     setDeleteTarget(null); setNotice('自定义字段已删除。');
   }
-  // ACTION: 根据知识重新生成画像 [POST] /api/kb/website-profile/regenerate
-  async function handleRegenerate(fieldId?: string, scope: ProfileGenerationScope = 'system') {
-    if (busy) return;
-    const targetSite = siteId;
-    const task = buildProfilePromptContext(profile, scope, fieldId);
-    const targetIds = new Set(task.targetFieldIds);
-    // ACTION: 直取字段通过后台接口重新同步 [POST] /api/kb/website-profile/sync
-    const directIds = profile.fields.filter(field => isDirectField(field) && (!fieldId || field.id === fieldId)).map(field => field.id);
-    if (targetIds.size === 0 && directIds.length === 0) { setConfirmGenerate(false); setNotice('没有需要重新生成的系统维护字段。'); return; }
-    setBusy(true); setConfirmGenerate(false); setNotice(targetIds.size ? '正在融合总结知识库内容…' : '正在通过后台接口同步…');
-    await new Promise(resolve => setTimeout(resolve, 600));
-    setProfiles(items => reconcileWebsiteProfiles(items, profileTemplates).map(item => item.siteId === targetSite ? { ...item, fields: regenerateFields(item.fields.map(field => {
-      if (!targetIds.has(field.id)) return field;
-      // 原型复用可追溯示例结果，正式服务接收 task 中的动态标题、描述后取数生成。
-      return { ...field, sourceValue: field.evidence.length > 0 && field.evidence.every(ref => resolveProfileEvidence(ref, targetSite)?.eligible) ? field.sourceValue : '' };
-    }), fieldId, scope), updatedAt: new Date().toLocaleString('zh-CN', { hour12: false }) } : item));
-    setBusy(false); setNotice(targetIds.size === 0 ? '已通过后台接口重新同步。' : scope === 'system' ? '系统维护内容已重新生成，直取字段已同步，手动内容已保留。' : '所选内容已重新生成，缺少依据的字段为空。');
-  }
+
+  const kindTag = (kind: ProfileFieldKind, small = false) => <span title={PROFILE_FIELD_KIND_DESC[kind]} className={`shrink-0 rounded px-1.5 ${small ? 'py-0 text-[10px]' : 'py-0.5'} ${KIND_CLS[kind]}`}>{kind}</span>;
+  // 分组内有直取字段（公司信息、资质证书）时才显示门户切换
+  const activeHasDirect = !!activeGroup && profile.fields.some(field => field.group === activeGroup.title && isDirectField(field));
+  const activeEnabled = isGroupEnabled(activeGroup);
 
   return <Card>
     <CardHeader className="pb-3">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div><CardTitle className="text-base">网站知识画像</CardTitle><p className="mt-1 text-xs text-gray-500">汇总本门户的后台信息与知识库内容，供本门户的智能体使用（只提供“可用”状态的内容）；支持手动维护。</p></div>
+        <div><CardTitle className="text-base">知识画像</CardTitle><p className="mt-1 text-xs text-gray-500">供智能体使用的企业事实卡。公司名称、公司介绍、主营行业和资质证书从各门户后台直取，按门户区分；所属行业直取知识资产目录中的企业行业；其他字段由 AI 在知识库中查找总结，找不到则置空，各门户共用一份。只提供已启用分组中“可用”的内容。</p></div>
         <div className="flex flex-wrap gap-2">
-          <Select value={siteId} onValueChange={handleFetchProfile} disabled={busy}><SelectTrigger className="w-32 h-8" aria-label="画像所属门户网站"><SelectValue /></SelectTrigger><SelectContent>{mockSitesData.map(item => <SelectItem key={item.id} value={item.id}>{item.name}</SelectItem>)}</SelectContent></Select>
-          <Button variant="outline" size="sm" disabled={busy} onClick={() => requestRegeneration()}>{busy ? '正在生成…' : '全部重新生成'}</Button>
+          {generated && <>
+            <Button variant="outline" size="sm" disabled={!!busy} title="通过后台接口重新读取所有门户的公司名称、公司介绍、主营行业、所属行业和资质证书" onClick={() => handleSyncDirect()}>{busy === 'sync' ? '正在同步…' : '全部后台同步'}</Button>
+            <Button variant="outline" size="sm" disabled={!!busy} title="重新生成 AI 总结的字段" onClick={requestRegenerateAll}>{busy === 'regenerate' ? '正在生成…' : '全部重新生成'}</Button>
+          </>}
         </div>
       </div>
-      <div className="flex flex-wrap gap-x-5 gap-y-1 pt-2 text-xs text-gray-500">
-        <span>{site.domain}</span><span>可用 <strong className="text-gray-800">{filled}</strong> / {profile.fields.length} 项</span>
-        <span>资料不足 <strong className="text-amber-700">{profile.fields.filter(field => profileFieldStatus(field) === 'missing').length}</strong> 项</span>
+      {generated && <div className="flex flex-wrap gap-x-5 gap-y-1 pt-2 text-xs text-gray-500">
+        <span title="AI 总结字段 + 当前门户的直取字段">可用 <strong className="text-gray-800">{available}</strong> / {viewFields.length} 项（直取按{site.name}）</span>
+        <span>资料不足 <strong className="text-amber-700">{countStatus('missing')}</strong> 项</span>
         <span>手动维护 <strong className="text-gray-800">{manualCount}</strong> 项</span>
         {countStatus('conflict') > 0 && <span>来源冲突 <strong className="text-red-600">{countStatus('conflict')}</strong> 项</span>}
         {countStatus('error') > 0 && <span>读取失败 <strong className="text-red-600">{countStatus('error')}</strong> 项</span>}
-        {countStatus('stale') > 0 && <span>可能过期 <strong className="text-amber-700">{countStatus('stale')}</strong> 项</span>}
-        <span>最近整理：{profile.updatedAt || '尚未生成'}</span>
-      </div>
-      <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 rounded bg-gray-50 px-3 py-2 text-xs text-gray-600">
-        <span className="font-medium text-gray-800">自动更新</span>
-        <span>直取字段随后台保存实时同步；作为依据的知识学习成功、停用或删除后，于每日 00:00 只更新受影响的字段；手动维护的字段不覆盖，只给出建议更新。</span>
-        <span className="text-gray-500">最近一次：{siteLogs[0]?.time || '暂无'}</span>
-        <Button variant="link" className="h-auto p-0 text-xs" onClick={() => setLogOpen(true)}>更新记录</Button>
-      </div>
+        {disabledGroups > 0 && <span>已禁用 <strong className="text-gray-800">{disabledGroups}</strong> 组</span>}
+        <span>后台同步于 {profile.syncedAt || '—'}</span><span>AI 总结于 {profile.updatedAt || '—'}</span>
+      </div>}
     </CardHeader>
     <CardContent>
-      <div className="border rounded-lg overflow-hidden flex flex-col md:flex-row">
-        <nav aria-label="画像信息分组" className="md:w-60 shrink-0 bg-gray-50 border-b md:border-b-0 md:border-r p-2 flex md:flex-col flex-wrap gap-1">
-          {profile.groups.map(item => {
+      {!generated ? <div className="flex flex-col items-center gap-3 rounded-lg border border-dashed px-6 py-14 text-center">
+        <p className="text-sm font-medium text-gray-800">还没有生成知识画像</p>
+        <p className="max-w-xl text-xs leading-5 text-gray-500">生成时将通过后台接口读取各门户的公司名称、公司介绍、主营行业和资质证书，并读取知识资产目录中的所属行业；其他字段由 AI 在知识库中已启用的知识里查找总结，找不到则置空（各门户共用一份）。生成后可随时“全部后台同步”或“全部重新生成”。</p>
+        <Button size="sm" disabled={!!busy} onClick={handleGenerateProfile}>{busy === 'generate' ? '正在生成…' : '生成知识画像'}</Button>
+      </div> : <>
+      <div className="mb-3 flex flex-wrap items-center gap-2">
+        <Select value={kindFilter} onValueChange={value => setKindFilter(value as 'all' | ProfileFieldKind)}><SelectTrigger className="h-8 w-28 text-xs" aria-label="按字段类型筛选"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="all">全部类型</SelectItem>{PROFILE_FIELD_KINDS.map(kind => <SelectItem key={kind} value={kind}>{kind}</SelectItem>)}</SelectContent></Select>
+        <Select value={statusFilter} onValueChange={value => setStatusFilter(value as StatusFilter)}><SelectTrigger className="h-8 w-28 text-xs" aria-label="按状态筛选"><SelectValue /></SelectTrigger><SelectContent>{(Object.keys(STATUS_FILTER_LABEL) as StatusFilter[]).map(key => <SelectItem key={key} value={key}>{STATUS_FILTER_LABEL[key]}</SelectItem>)}</SelectContent></Select>
+        {filtering && <><span className="text-xs text-gray-500">匹配 {profile.fields.filter(matchField).length} 项，分布在 {visibleGroups.length} 个分组</span><Button variant="link" className="h-auto p-0 text-xs" onClick={() => { setKindFilter('all'); setStatusFilter('all'); }}>清除筛选</Button></>}
+      </div>
+      {/* 限定高度：左侧分组与右侧字段各自在框内滚动 */}
+      <div className="border rounded-lg overflow-hidden flex flex-col md:flex-row md:h-[560px]">
+        <nav aria-label="画像信息分组" className="md:w-64 shrink-0 bg-gray-50 border-b md:border-b-0 md:border-r p-2 flex md:flex-col flex-wrap md:flex-nowrap gap-1 md:overflow-y-auto">
+          {visibleGroups.length === 0 && <p className="px-2 py-4 text-xs text-gray-500">没有符合筛选条件的分组</p>}
+          {visibleGroups.map(item => {
             const name = item.title;
-            const members = profile.fields.filter(field => field.group === name);
-            return <div key={item.id} className={`flex items-center rounded-md ${group === name ? 'bg-blue-50' : ''}`}>
-              <Button variant="ghost" size="sm" aria-pressed={group === name} className={`flex-1 min-w-0 justify-between px-2 text-xs ${group === name ? 'text-blue-700' : 'text-gray-600'}`} onClick={() => setGroup(name)}><span className="truncate">{name}</span><span className="ml-2 flex shrink-0 items-center gap-1 text-gray-500">{members.some(field => ['conflict', 'error'].includes(profileFieldStatus(field)) || field.stale || field.suggestion) && <span className="h-1.5 w-1.5 rounded-full bg-red-500" title="有待处理的冲突、失败、过期或建议更新" />}{members.filter(field => profileFieldStatus(field) === 'ready').length}/{members.length}</span></Button>
-              {item.custom && <div className="flex shrink-0 pr-1"><Button variant="ghost" size="sm" disabled={busy} className="h-7 px-1 text-xs" aria-label={`编辑分组${name}`} onClick={() => openConfig('group', item.id)}>编辑</Button><Button variant="ghost" size="sm" disabled={busy} className="h-7 px-1 text-xs text-red-600" aria-label={`删除分组${name}`} onClick={() => setDeleteTarget({ kind: 'group', id: item.id, title: name })}>删除</Button></div>}
+            const members = viewFields.filter(field => field.group === name);
+            const enabled = isGroupEnabled(item);
+            const active = activeGroup?.id === item.id;
+            return <div key={item.id} className={`flex items-center gap-1 rounded-md pr-1 ${active ? 'bg-blue-50' : ''}`}>
+              <Button variant="ghost" size="sm" aria-pressed={active} className={`flex-1 min-w-0 justify-between gap-1 px-2 text-xs ${active ? 'text-blue-700' : enabled ? 'text-gray-600' : 'text-gray-400'}`} onClick={() => setGroup(name)}>
+                <span className="truncate">{name}</span>
+                <span className="flex shrink-0 items-center gap-1 text-gray-500">{members.some(field => ['conflict', 'error'].includes(profileFieldStatus(field))) && <span className="h-1.5 w-1.5 rounded-full bg-red-500" title="有待处理的冲突或读取失败" />}{filtering ? `${members.filter(matchField).length} 项` : `${members.filter(field => profileFieldStatus(field) === 'ready').length}/${members.length}`}</span>
+              </Button>
+              <Switch checked={enabled} disabled={!!busy} onCheckedChange={value => handleToggleGroup(item, value)} className="scale-75" aria-label={`${enabled ? '禁用' : '启用'}分组${name}`} />
             </div>;
           })}
-          <Button variant="outline" size="sm" disabled={busy} className="mt-2 w-full text-xs" onClick={() => openConfig('group')}>+ 新增分组</Button>
+          <Button variant="outline" size="sm" disabled={!!busy} className="mt-2 w-full text-xs" onClick={() => openConfig('group')}>+ 新增分组</Button>
         </nav>
-        <div className="flex-1 min-w-0 p-4" aria-busy={busy}>
-          <div className="flex flex-wrap items-start justify-between gap-2 mb-2"><div><h3 className="text-sm font-medium">{group}</h3>{selectedGroup?.description && <p className="mt-1 text-xs text-gray-500">{selectedGroup.description}</p>}</div><div className="flex flex-wrap gap-1">
-            <Select value={kindFilter} onValueChange={value => setKindFilter(value as 'all' | ProfileFieldKind)}><SelectTrigger className="h-7 w-28 text-xs" aria-label="按字段类型筛选"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="all">全部类型</SelectItem>{(['直取', '总结', '手动'] as ProfileFieldKind[]).map(kind => <SelectItem key={kind} value={kind}>{kind}</SelectItem>)}</SelectContent></Select>
-            <Select value={statusFilter} onValueChange={value => setStatusFilter(value as StatusFilter)}><SelectTrigger className="h-7 w-28 text-xs" aria-label="按状态筛选"><SelectValue /></SelectTrigger><SelectContent>{(Object.keys(STATUS_FILTER_LABEL) as StatusFilter[]).map(key => <SelectItem key={key} value={key}>{STATUS_FILTER_LABEL[key]}</SelectItem>)}</SelectContent></Select>
-            <Button variant="outline" size="sm" disabled={busy} className="text-xs h-7" onClick={() => openConfig('field')}>+ 新增字段</Button>
-          </div></div>
-          {fields.length === 0 && <p className="py-10 text-sm text-gray-500 text-center">{profile.fields.some(field => field.group === group) ? '本组没有符合筛选条件的字段。' : '本组还没有画像字段，点击“新增字段”开始配置。'}</p>}
-          <dl className="divide-y">{fields.map(field => {
+        <div key={activeGroup?.id} className="flex-1 min-w-0 p-4 max-h-[560px] md:max-h-none overflow-y-auto" aria-busy={!!busy}>
+          {activeGroup && <div className="flex flex-wrap items-start justify-between gap-2 mb-2">
+            <div>
+              <h3 className="flex flex-wrap items-center gap-2 text-sm font-medium">{activeGroup.title}<span className={`rounded px-1.5 py-0.5 text-xs font-normal ${activeEnabled ? 'bg-green-50 text-green-700' : 'bg-gray-100 text-gray-500'}`}>{activeEnabled ? '已启用' : '已禁用'}</span>
+                {activeGroup.custom && <><Button variant="link" disabled={!!busy} className="h-auto p-0 text-xs font-normal" onClick={() => openConfig('group', activeGroup.id)}>编辑分组</Button><Button variant="link" disabled={!!busy} className="h-auto p-0 text-xs font-normal text-red-600" onClick={() => setDeleteTarget({ kind: 'group', id: activeGroup.id, title: activeGroup.title })}>删除分组</Button></>}
+              </h3>
+              <p className="mt-1 text-xs text-gray-500">{activeGroup.description}{activeHasDirect ? ` 直取字段当前显示：${site.name}（${site.domain}）。` : ''}</p>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              {activeHasDirect && <div className="flex items-center gap-2 text-xs text-gray-500"><span>直取字段门户</span><Select value={siteId} onValueChange={handleSwitchPortal} disabled={!!busy}><SelectTrigger className="h-7 w-28 text-xs" aria-label="直取字段所属门户"><SelectValue /></SelectTrigger><SelectContent>{mockSitesData.map(item => <SelectItem key={item.id} value={item.id}>{item.name}</SelectItem>)}</SelectContent></Select></div>}
+              {!isFixedGroup(activeGroup.title) && <Button variant="outline" size="sm" disabled={!!busy} className="text-xs h-7" onClick={() => openConfig('field')}>+ 新增字段</Button>}
+            </div>
+          </div>}
+          {activeGroup && !activeEnabled && <p className="mb-2 rounded bg-gray-50 px-3 py-2 text-xs text-gray-600">本组已禁用：组内内容保留，但不提供给智能体；重新启用后恢复提供。</p>}
+          {activeGroup && fields.length === 0 && <p className="py-10 text-sm text-gray-500 text-center">{profile.fields.some(field => field.group === activeGroup.title) ? '本组没有符合筛选条件的字段。' : '本组还没有画像字段，点击“新增字段”开始配置。'}</p>}
+          <dl className={`divide-y ${activeEnabled ? '' : 'opacity-60'}`}>{fields.map(field => {
             const kind = profileFieldKind(field);
             const status = profileFieldStatus(field);
             const direct = isDirectField(field);
+            const certList = field.id === CERT_FIELD_ID && field.value ? field.value.split('\n').filter(Boolean) : null;
             return <div key={field.id} className="py-4 space-y-2">
             <dt className="flex flex-wrap items-center justify-between gap-2 text-xs text-gray-500">
               <span className="flex flex-wrap items-center gap-2">{field.label}
-                <span title={PROFILE_FIELD_KIND_DESC[kind]} className={`rounded px-1.5 py-0.5 ${KIND_CLS[kind]}`}>{kind}</span>
+                {kindTag(kind)}
                 {status !== 'ready' && <span className={`rounded px-1.5 py-0.5 ${PROFILE_STATUS_LABEL[status].cls}`}>{PROFILE_STATUS_LABEL[status].label}</span>}
-                {field.stale && <span className="rounded bg-amber-50 px-1.5 py-0.5 text-amber-700">可能过期</span>}
-                {field.suggestion && <span className="rounded bg-amber-50 px-1.5 py-0.5 text-amber-700">有建议更新</span>}
                 {!field.manual && field.pendingRegeneration && <span className="text-amber-700">待重新生成</span>}
               </span>
-              <span className="flex items-center gap-3">{field.updatedAt && <span className="text-gray-400">{kind === '直取' ? '同步于' : kind === '手动' ? '保存于' : '整理于'} {field.updatedAt}</span>}{field.custom && <><Button variant="link" disabled={busy} className="h-auto p-0 text-xs" onClick={() => openConfig('field', field.id)}>编辑字段</Button><Button variant="link" disabled={busy} className="h-auto p-0 text-xs text-red-600" onClick={() => setDeleteTarget({ kind: 'field', id: field.id, title: field.label })}>删除字段</Button></>}</span>
+              <span className="flex items-center gap-3">{field.updatedAt && <span className="text-gray-400">{kind === '直取' ? '同步于' : kind === '手动' ? '保存于' : '生成于'} {field.updatedAt}</span>}{field.custom && <><Button variant="link" disabled={!!busy} className="h-auto p-0 text-xs" onClick={() => openConfig('field', field.id)}>编辑字段</Button><Button variant="link" disabled={!!busy} className="h-auto p-0 text-xs text-red-600" onClick={() => setDeleteTarget({ kind: 'field', id: field.id, title: field.label })}>删除字段</Button></>}</span>
             </dt>
             {field.description && <dd className="text-xs text-gray-500">{field.description}</dd>}
             {status === 'conflict' && field.conflict ? <dd className="space-y-2 rounded border border-red-100 bg-red-50/40 p-3">
               <p className="text-xs text-red-700">多份知识对同一事实说法不一致，确认前不提供给智能体。请选择采用哪一个：</p>
-              {field.conflict.map(option => <div key={option.source} className="flex items-start justify-between gap-3 rounded border bg-white p-2"><div><p className="text-sm text-gray-800">{option.value}</p><p className="mt-1 text-xs text-gray-500">{option.source}</p></div><Button size="sm" variant="outline" className="h-7 shrink-0 text-xs" disabled={busy} onClick={() => handleResolveConflict(field, option.value)}>采用</Button></div>)}
-            </dd> : <dd className="text-sm text-gray-800 whitespace-pre-line leading-6">{field.value || <span className="text-gray-400">{status === 'pending' ? '相关知识正在学习，学习成功后自动生成。' : status === 'error' ? `读取失败（${field.errorReason || '服务异常'}），不代表企业没有该信息，可重试。` : direct ? '后台未填写，请去后台编辑，保存后自动同步。' : '知识库中没有找到依据，可手动填写；相关知识学习成功后也会自动补全。'}</span>}</dd>}
+              {field.conflict.map(option => <div key={option.source} className="flex items-start justify-between gap-3 rounded border bg-white p-2"><div><p className="text-sm text-gray-800">{option.value}</p><p className="mt-1 text-xs text-gray-500">{option.source}</p></div><Button size="sm" variant="outline" className="h-7 shrink-0 text-xs" disabled={!!busy} onClick={() => handleResolveConflict(field, option.value)}>采用</Button></div>)}
+            </dd> : certList ? <dd className="space-y-2">
+              <ol className="flex flex-wrap gap-2">{certList.map((name, index) => <li key={name} className="rounded border bg-white px-2 py-1 text-sm text-gray-800"><span className="mr-1 text-xs text-gray-400">{index + 1}.</span>{name}</li>)}</ol>
+              {field.listTotal !== undefined && <p className="text-xs text-gray-500">后台共 {field.listTotal} 条，按列表顺序取前 {Math.min(field.listTotal, CERT_LIST_LIMIT)} 条名称。</p>}
+            </dd> : <dd className="text-sm text-gray-800 whitespace-pre-line leading-6">{field.value || <span className="text-gray-400">{status === 'pending' ? '相关知识正在学习，学习完成后点击“重新生成”。' : status === 'error' ? `读取失败（${field.errorReason || '服务异常'}），不代表企业没有该信息，可重试。` : direct ? field.id === INDUSTRY_FIELD_ID ? '尚未设置所属行业，请在知识资产目录的“行业知识使用范围”中选择行业，设置后点击“重新同步”。' : '后台未填写，请去后台编辑，保存后点击“重新同步”。' : '知识库中没有找到依据，可手动填写，或补充知识后重新生成。'}</span>}</dd>}
             {status === 'error' && field.value && <dd className="text-xs text-red-600">最近一次读取失败（{field.errorReason || '服务异常'}），已保留原内容。</dd>}
-            {field.stale && <dd className="text-xs text-amber-700">依据在整理后有变化，下一次自动更新（每日 00:00）会处理，也可立即重新生成。</dd>}
-            {field.suggestion && <dd className="rounded border border-amber-200 bg-amber-50/50 p-3"><p className="text-xs text-amber-800">建议更新 · {field.suggestionSource}</p><p className="mt-1 text-sm text-gray-800">{field.suggestion}</p><div className="mt-2 flex gap-2"><Button size="sm" className="h-7 text-xs" disabled={busy} onClick={() => handleSuggestion(field, true)}>采纳</Button><Button size="sm" variant="outline" className="h-7 text-xs" disabled={busy} onClick={() => handleSuggestion(field, false)}>忽略</Button></div></dd>}
-            {direct && <dd className="text-xs text-gray-500">后台来源：{field.maintenancePath}（通过后台接口读取，画像中只读）</dd>}
+            {direct && <dd className="text-xs text-gray-500">{field.id === INDUSTRY_FIELD_ID ? `来源：${field.maintenancePath}（企业级设置，各门户相同，画像中只读）` : `后台来源：${field.maintenancePath}（通过后台接口读取，画像中只读）`}</dd>}
             {!direct && !field.manual && field.value && field.evidence.length > 0 && status !== 'conflict' && <dd><details className="rounded border bg-gray-50 p-3"><summary className="cursor-pointer text-xs text-blue-600">知识库依据 · {field.evidence.length} 条</summary><div className="mt-3"><ProfileKnowledgeLinks field={field} siteId={siteId} /></div></details></dd>}
             <dd className="flex flex-wrap items-center justify-end gap-2">
               <div className="flex gap-3">
                 {/* 直取字段只读：在后台修改，画像只提供去后台编辑与重新同步 */}
-                <ProfileSourceAction siteId={siteId} sourceId={field.id} location={field.maintenancePath} />
-                {!direct && <Button variant="link" className="h-auto p-0 text-xs" disabled={busy} onClick={() => openContentEditor(field)}>{field.value ? '编辑内容' : '手动填写'}</Button>}
-                <Button variant="link" className="h-auto p-0 text-xs" disabled={busy} onClick={() => requestRegeneration(field)}>{status === 'error' ? '重试' : direct ? '重新同步' : '重新生成'}</Button>
+                {field.id === INDUSTRY_FIELD_ID
+                  ? <Button asChild size="sm" variant="outline" className="h-7 text-xs"><Link title={field.maintenancePath} to={`/knowledge-config/catalog?configureIndustry=1&profileSite=${siteId}&profileLabel=${encodeURIComponent(field.label)}&returnTo=${encodeURIComponent(`/knowledge-config?profileSite=${siteId}&profileGroup=${encodeURIComponent(field.group)}`)}`}>去知识资产目录设置</Link></Button>
+                  : <ProfileSourceAction siteId={siteId} sourceId={field.id} location={field.maintenancePath} />}
+                {!direct && <Button variant="link" className="h-auto p-0 text-xs" disabled={!!busy} onClick={() => openContentEditor(field)}>{field.value ? '编辑内容' : '手动填写'}</Button>}
+                <Button variant="link" className="h-auto p-0 text-xs" disabled={!!busy} onClick={() => requestFieldUpdate(field)}>{status === 'error' ? '重试' : direct ? field.id === INDUSTRY_FIELD_ID ? '重新同步' : `重新同步（${site.name}）` : '重新生成'}</Button>
               </div>
             </dd>
           </div>; })}</dl>
         </div>
       </div>
+      </>}
       {notice && <p role="status" className="text-xs text-gray-500 mt-3">{notice}</p>}
     </CardContent>
-    <Dialog open={confirmGenerate} onOpenChange={setConfirmGenerate}><DialogContent><DialogHeader><DialogTitle>{generateTarget ? `重新生成「${profile.fields.find(field => field.id === generateTarget)?.label}」` : '重新生成网站知识画像'}</DialogTitle><DialogDescription>{generateTarget ? '将覆盖该项手动内容并恢复系统维护；未找到依据时将留空。' : `选择${site.name}本次重新生成的范围。`}</DialogDescription></DialogHeader>
+    <Dialog open={confirmGenerate} onOpenChange={setConfirmGenerate}><DialogContent><DialogHeader><DialogTitle>{generateTarget ? `重新生成「${profile.fields.find(field => field.id === generateTarget)?.label}」` : '全部重新生成 AI 总结'}</DialogTitle><DialogDescription>{generateTarget ? '将覆盖该项手动内容并恢复 AI 总结；未找到依据时将留空。' : `只重新生成 AI 总结的字段（${summaryCount} 项，各门户共用）；公司信息、资质证书请使用“全部后台同步”。`}</DialogDescription></DialogHeader>
       {!generateTarget && <fieldset className="space-y-3"><legend className="sr-only">重新生成范围</legend>
-        <label className={`flex items-start gap-3 rounded border p-3 cursor-pointer ${generateScope === 'system' ? 'border-blue-500 bg-blue-50' : ''}`}><input className="mt-1" type="radio" name="profile-generate-scope" value="system" checked={generateScope === 'system'} onChange={() => setGenerateScope('system')} /><span><span className="block text-sm font-medium">仅重新生成系统维护的内容（{profile.fields.length - manualCount} 项）</span><span className="mt-1 block text-xs text-gray-500">保留 {manualCount} 项手动内容，包含未手动填写的自定义字段。</span></span></label>
-        <label className={`flex items-start gap-3 rounded border p-3 cursor-pointer ${generateScope === 'all' ? 'border-blue-500 bg-blue-50' : ''}`}><input className="mt-1" type="radio" name="profile-generate-scope" value="all" checked={generateScope === 'all'} onChange={() => setGenerateScope('all')} /><span><span className="block text-sm font-medium">全部重新生成（{profile.fields.length} 项）</span><span className="mt-1 block text-xs text-gray-500">覆盖手动内容，恢复系统维护；未找到依据的字段将留空。</span></span></label>
+        <label className={`flex items-start gap-3 rounded border p-3 cursor-pointer ${generateScope === 'system' ? 'border-blue-500 bg-blue-50' : ''}`}><input className="mt-1" type="radio" name="profile-generate-scope" value="system" checked={generateScope === 'system'} onChange={() => setGenerateScope('system')} /><span><span className="block text-sm font-medium">保留手动内容（重新生成 {summaryCount - manualCount} 项）</span><span className="mt-1 block text-xs text-gray-500">保留 {manualCount} 项手动内容，包含未手动填写的自定义字段。</span></span></label>
+        <label className={`flex items-start gap-3 rounded border p-3 cursor-pointer ${generateScope === 'all' ? 'border-blue-500 bg-blue-50' : ''}`}><input className="mt-1" type="radio" name="profile-generate-scope" value="all" checked={generateScope === 'all'} onChange={() => setGenerateScope('all')} /><span><span className="block text-sm font-medium">覆盖手动内容（重新生成 {summaryCount} 项）</span><span className="mt-1 block text-xs text-gray-500">手动内容恢复为 AI 总结；未找到依据的字段将留空。</span></span></label>
       </fieldset>}
       <DialogFooter><Button variant="outline" onClick={() => setConfirmGenerate(false)}>取消</Button><Button onClick={() => handleRegenerate(generateTarget, generateScope)}>确认重新生成</Button></DialogFooter>
     </DialogContent></Dialog>
-    <Dialog open={!!configEditor} onOpenChange={open => { if (!open) { setConfigEditor(null); setConfigError(''); } }}><DialogContent><DialogHeader><DialogTitle>{configEditor?.id ? '编辑' : '新增'}画像{configEditor?.kind === 'group' ? '分组' : '字段'}</DialogTitle><DialogDescription>{configEditor?.kind === 'field' ? `归属分组：${group}` : `适用于当前门户：${site.name}`}</DialogDescription></DialogHeader>
+    <Dialog open={!!configEditor} onOpenChange={open => { if (!open) { setConfigEditor(null); setConfigError(''); } }}><DialogContent><DialogHeader><DialogTitle>{configEditor?.id ? '编辑' : '新增'}画像{configEditor?.kind === 'group' ? '分组' : '字段'}</DialogTitle><DialogDescription>{configEditor?.kind === 'field' ? `归属分组：${activeGroup?.title}（AI 总结）` : `知识画像各门户共用；自定义分组由 AI 总结。`}</DialogDescription></DialogHeader>
       {configEditor && <div className="space-y-4"><div className="space-y-1"><label htmlFor="profile-config-title" className="text-sm font-medium">标题 <span className="text-red-600">*</span></label><Input id="profile-config-title" value={configEditor.title} onChange={event => { setConfigEditor({ ...configEditor, title: event.target.value }); setConfigError(''); }} placeholder={configEditor.kind === 'group' ? '如：服务政策' : '如：质保范围'} required /></div><div className="space-y-1"><label htmlFor="profile-config-description" className="text-sm font-medium">描述 <span className="text-red-600">*</span></label><Textarea id="profile-config-description" value={configEditor.description} onChange={event => { setConfigEditor({ ...configEditor, description: event.target.value }); setConfigError(''); }} placeholder="说明希望从知识库总结哪些内容" required /></div>{configError && <p role="alert" className="text-sm text-red-600">{configError}</p>}</div>}
       <DialogFooter><Button variant="outline" onClick={() => setConfigEditor(null)}>取消</Button><Button onClick={configEditor?.kind === 'group' ? configEditor.id ? handleUpdateProfileGroup : handleCreateProfileGroup : configEditor?.id ? handleUpdateProfileField : handleCreateProfileField}>保存</Button></DialogFooter>
     </DialogContent></Dialog>
     <Dialog open={!!deleteTarget} onOpenChange={open => !open && setDeleteTarget(null)}><DialogContent><DialogHeader><DialogTitle>删除{deleteTarget?.title}？</DialogTitle><DialogDescription>{deleteTarget?.kind === 'group' ? `将同时删除该分组下的 ${profile.fields.filter(field => field.group === deleteTarget.title).length} 个画像字段及其总结。` : '该字段的画像总结与知识依据展示将一并移除，原知识资产不会被删除。'}</DialogDescription></DialogHeader><DialogFooter><Button variant="outline" onClick={() => setDeleteTarget(null)}>取消</Button><Button variant="destructive" onClick={deleteTarget?.kind === 'group' ? handleDeleteProfileGroup : handleDeleteProfileField}>删除</Button></DialogFooter></DialogContent></Dialog>
     <Dialog open={!!editor} onOpenChange={open => !open && setEditor(null)}><DialogContent><DialogHeader><DialogTitle>{editor?.field.value ? '编辑' : '填写'} · {editor?.field.label}</DialogTitle><DialogDescription>{editor?.field.description}</DialogDescription></DialogHeader>
-      {editor && <div className="space-y-2"><label htmlFor="profile-manual-content" className="text-sm font-medium">内容 <span className="text-red-600">*</span></label><Textarea id="profile-manual-content" rows={5} value={editor.draft} onChange={event => { setEditor({ ...editor, draft: event.target.value }); setContentError(''); }} placeholder="填写该项内容" required />{contentError && <p role="alert" className="text-sm text-red-600">{contentError}</p>}<p className="text-xs text-gray-500">保存后标记为手动维护。</p></div>}
+      {editor && <div className="space-y-2"><label htmlFor="profile-manual-content" className="text-sm font-medium">内容 <span className="text-red-600">*</span></label><Textarea id="profile-manual-content" rows={5} value={editor.draft} onChange={event => { setEditor({ ...editor, draft: event.target.value }); setContentError(''); }} placeholder={editor.field.id === 'field_6' ? '如：可核对的工业设备，长期可靠的服务伙伴。' : '填写该项内容'} required />{contentError && <p role="alert" className="text-sm text-red-600">{contentError}</p>}<p className="text-xs text-gray-500">保存后标记为手动维护，“全部重新生成”默认不覆盖。</p></div>}
       <DialogFooter><Button variant="outline" onClick={() => setEditor(null)}>取消</Button><Button onClick={handleSaveProfileContent}>保存</Button></DialogFooter>
-    </DialogContent></Dialog>
-    <Dialog open={logOpen} onOpenChange={setLogOpen}><DialogContent className="max-w-2xl"><DialogHeader><DialogTitle>自动更新记录 · {site.name}</DialogTitle><DialogDescription>由后台保存、知识学习成功 / 停用 / 删除等事件触发，只更新受影响的字段。</DialogDescription></DialogHeader>
-      <div className="max-h-96 space-y-2 overflow-auto">{siteLogs.length === 0 ? <p className="py-6 text-center text-sm text-gray-500">暂无自动更新记录</p> : siteLogs.map((log, index) => <div key={index} className="rounded border p-3 text-sm"><div className="flex justify-between gap-3"><span className="font-medium text-gray-800">{log.trigger}</span><span className="shrink-0 text-xs text-gray-400">{log.time}</span></div><p className="mt-1 text-xs text-gray-600">{log.action}</p><p className="mt-1 text-xs text-gray-500">涉及字段：{log.fields.join('、')}</p></div>)}</div>
     </DialogContent></Dialog>
   </Card>;
 }

@@ -1,9 +1,10 @@
 import { getKnowledgeAsset, mockAssetChunks, SECTIONS, STATUS_LABEL } from './data';
 import type { ProfileField } from './websiteProfile';
 
-export function resolveProfileEvidence(ref: ProfileField['evidence'][number], siteId: string) {
+// siteId 不传时不按门户过滤（知识画像的 AI 总结各门户共用，依据来自整个知识库）
+export function resolveProfileEvidence(ref: ProfileField['evidence'][number], siteId?: string) {
   const asset = getKnowledgeAsset(ref.assetId);
-  if (!asset || (asset.portalSites.length > 0 && !asset.portalSites.includes(siteId))) return null;
+  if (!asset || (siteId && asset.portalSites.length > 0 && !asset.portalSites.includes(siteId))) return null;
   const chunk = ref.chunkId ? mockAssetChunks[asset.id]?.find(item => item.id === ref.chunkId) : undefined;
   const row = ref.recordIndex !== undefined ? asset.structuredRecords?.[ref.recordIndex] : undefined;
   const answer = asset.section === 'faq' && !ref.chunkId && asset.note?.startsWith('答案：') ? asset.note.slice(3).split('\n相似问法：')[0] : '';

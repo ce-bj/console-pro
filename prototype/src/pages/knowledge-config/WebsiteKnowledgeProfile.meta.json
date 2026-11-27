@@ -2,15 +2,31 @@
   "page": "WebsiteKnowledgeProfile",
   "dataSources": [
     {
-      "name": "mockProfilesData",
-      "shape": "array",
+      "name": "mockProfileData",
+      "shape": "object",
       "endpoint": {
         "method": "GET",
-        "path": "/api/kb/website-profile"
+        "path": "/api/kb/knowledge-profile"
+      }
+    },
+    {
+      "name": "mockDirectResultsData",
+      "shape": "object",
+      "endpoint": {
+        "method": "GET",
+        "path": "/api/kb/knowledge-profile/direct"
       },
       "queryParams": [
         "siteId"
       ]
+    },
+    {
+      "name": "mockSummaryResultsData",
+      "shape": "object",
+      "endpoint": {
+        "method": "POST",
+        "path": "/api/kb/knowledge-profile/regenerate"
+      }
     },
     {
       "name": "mockSitesData",
@@ -19,17 +35,6 @@
         "method": "GET",
         "path": "/api/kb/portal-sites"
       }
-    },
-    {
-      "name": "mockUpdateLogsData",
-      "shape": "array",
-      "endpoint": {
-        "method": "GET",
-        "path": "/api/kb/website-profile/update-logs"
-      },
-      "queryParams": [
-        "siteId"
-      ]
     }
   ],
   "actions": [
@@ -37,34 +42,25 @@
       "handler": "handleSaveProfileContent",
       "endpoint": {
         "method": "PATCH",
-        "path": "/api/kb/website-profile/fields/{id}/content"
+        "path": "/api/kb/knowledge-profile/fields/{id}/content"
       },
       "requestFrom": "form",
-      "responseShape": "object"
-    },
-    {
-      "handler": "handleFetchProfile",
-      "endpoint": {
-        "method": "GET",
-        "path": "/api/kb/website-profile"
-      },
-      "requestFrom": "param",
       "responseShape": "object"
     },
     {
       "handler": "handleRegenerate",
       "endpoint": {
         "method": "POST",
-        "path": "/api/kb/website-profile/regenerate"
+        "path": "/api/kb/knowledge-profile/regenerate"
       },
-      "requestFrom": "param",
+      "requestFrom": "body",
       "responseShape": "object"
     },
     {
       "handler": "handleCreateProfileGroup",
       "endpoint": {
         "method": "POST",
-        "path": "/api/kb/website-profile/groups"
+        "path": "/api/kb/knowledge-profile/groups"
       },
       "requestFrom": "form",
       "responseShape": "object"
@@ -73,7 +69,7 @@
       "handler": "handleUpdateProfileGroup",
       "endpoint": {
         "method": "PATCH",
-        "path": "/api/kb/website-profile/groups/{id}"
+        "path": "/api/kb/knowledge-profile/groups/{id}"
       },
       "requestFrom": "form",
       "responseShape": "object"
@@ -82,7 +78,7 @@
       "handler": "handleDeleteProfileGroup",
       "endpoint": {
         "method": "DELETE",
-        "path": "/api/kb/website-profile/groups/{id}"
+        "path": "/api/kb/knowledge-profile/groups/{id}"
       },
       "requestFrom": "param",
       "responseShape": "object"
@@ -91,7 +87,7 @@
       "handler": "handleCreateProfileField",
       "endpoint": {
         "method": "POST",
-        "path": "/api/kb/website-profile/fields"
+        "path": "/api/kb/knowledge-profile/fields"
       },
       "requestFrom": "form",
       "responseShape": "object"
@@ -100,7 +96,7 @@
       "handler": "handleUpdateProfileField",
       "endpoint": {
         "method": "PATCH",
-        "path": "/api/kb/website-profile/fields/{id}"
+        "path": "/api/kb/knowledge-profile/fields/{id}"
       },
       "requestFrom": "form",
       "responseShape": "object"
@@ -109,7 +105,7 @@
       "handler": "handleDeleteProfileField",
       "endpoint": {
         "method": "DELETE",
-        "path": "/api/kb/website-profile/fields/{id}"
+        "path": "/api/kb/knowledge-profile/fields/{id}"
       },
       "requestFrom": "param",
       "responseShape": "object"
@@ -118,18 +114,45 @@
       "handler": "handleResolveConflict",
       "endpoint": {
         "method": "PATCH",
-        "path": "/api/kb/website-profile/fields/{id}/conflict"
+        "path": "/api/kb/knowledge-profile/fields/{id}/conflict"
       },
       "requestFrom": "body",
       "responseShape": "object"
     },
     {
-      "handler": "handleSuggestion",
+      "handler": "handleGenerateProfile",
+      "endpoint": {
+        "method": "POST",
+        "path": "/api/kb/knowledge-profile/generate"
+      },
+      "requestFrom": "param",
+      "responseShape": "object"
+    },
+    {
+      "handler": "handleSyncDirect",
+      "endpoint": {
+        "method": "POST",
+        "path": "/api/kb/knowledge-profile/sync"
+      },
+      "requestFrom": "param",
+      "responseShape": "object"
+    },
+    {
+      "handler": "handleToggleGroup",
       "endpoint": {
         "method": "PATCH",
-        "path": "/api/kb/website-profile/fields/{id}/suggestion"
+        "path": "/api/kb/knowledge-profile/groups/{id}/enabled"
       },
       "requestFrom": "body",
+      "responseShape": "object"
+    },
+    {
+      "handler": "handleSwitchPortal",
+      "endpoint": {
+        "method": "GET",
+        "path": "/api/kb/knowledge-profile/direct"
+      },
+      "requestFrom": "param",
       "responseShape": "object"
     }
   ]

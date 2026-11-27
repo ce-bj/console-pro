@@ -6,15 +6,17 @@ interface SwitchProps {
   onCheckedChange: (checked: boolean) => void
   disabled?: boolean
   className?: string
+  'aria-label'?: string
 }
 
 /** 轻量开关，无第三方依赖，用于技能卡 / 触发器开关等场景 */
-function Switch({ checked, onCheckedChange, disabled, className }: SwitchProps) {
+function Switch({ checked, onCheckedChange, disabled, className, 'aria-label': ariaLabel }: SwitchProps) {
   return (
     <button
       type="button"
       role="switch"
       aria-checked={checked}
+      aria-label={ariaLabel}
       disabled={disabled}
       onClick={() => !disabled && onCheckedChange(!checked)}
       className={cn(

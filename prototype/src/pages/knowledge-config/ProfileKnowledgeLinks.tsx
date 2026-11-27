@@ -4,7 +4,7 @@ import { resolveProfileEvidence } from './profileKnowledge';
 import ProfileSourceAction from './ProfileSourceAction';
 
 export default function ProfileKnowledgeLinks({ field, siteId }: { field: ProfileField; siteId: string }) {
-  const evidence = field.evidence.map(ref => resolveProfileEvidence(ref, siteId)).filter(item => item !== null);
+  const evidence = field.evidence.map(ref => resolveProfileEvidence(ref)).filter(item => item !== null);
   const returnTo = `/knowledge-config?profileSite=${siteId}&profileGroup=${encodeURIComponent(field.group)}`;
   const context = `returnTo=${encodeURIComponent(returnTo)}`;
   return <div className="space-y-4 text-sm">
