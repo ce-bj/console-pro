@@ -1,0 +1,97 @@
+{
+  "taskId": "profile_regen_20261201_001",
+  "results": [
+    {
+      "fieldId": "field_3",
+      "status": "missing",
+      "value": "",
+      "sources": [],
+      "note": "知识库只有“十余年”的模糊说法，未写明成立时间"
+    },
+    {
+      "fieldId": "field_19",
+      "status": "ready",
+      "value": "客户咨询电话（总部）：400-000-0000",
+      "sources": [
+        {
+          "quote": "客户咨询电话：400-000-0000"
+        }
+      ],
+      "missingParts": []
+    },
+    {
+      "fieldId": "field_6",
+      "status": "missing",
+      "value": "",
+      "sources": [],
+      "note": "资料中没有明确的品牌口号"
+    },
+    {
+      "fieldId": "field_10",
+      "status": "error",
+      "value": "",
+      "sources": [],
+      "errorCode": "TOOL_TIMEOUT",
+      "note": "知识检索两次超时，可稍后重试"
+    },
+    {
+      "fieldId": "field_11",
+      "status": "ready",
+      "value": "滤芯尺寸：可按设备接口定制\n包装：可按客户要求定制",
+      "sources": [
+        {
+          "quote": "支持滤芯尺寸与包装定制，具体以技术确认为准"
+        }
+      ],
+      "missingParts": [
+        "资料未写起订量",
+        "资料未写交付周期"
+      ]
+    },
+    {
+      "fieldId": "field_12",
+      "status": "conflict",
+      "value": "",
+      "sources": [],
+      "candidates": [
+        {
+          "value": "全国范围销售与交付",
+          "sources": [
+            {
+              "quote": "产品覆盖全国范围销售与交付"
+            }
+          ]
+        },
+        {
+          "value": "主要服务西北五省",
+          "sources": [
+            {
+              "quote": "我们主要服务西北五省客户"
+            }
+          ]
+        }
+      ],
+      "note": "两份资料对服务范围说法不一致"
+    },
+    {
+      "fieldId": "custom_delivery",
+      "status": "ready",
+      "value": "确认需求 → 打样 → 客户确认 → 安排生产交付",
+      "sources": [
+        {
+          "quote": "确认需求→免费打样→客户确认→安排生产交付"
+        }
+      ],
+      "missingParts": [
+        "资料没有明确承诺打样或交付周期"
+      ]
+    }
+  ],
+  "warnings": [
+    {
+      "code": "OTHER_ENTITY_SKIPPED",
+      "fieldId": "field_19",
+      "message": "排除客户案例中的客户电话"
+    }
+  ]
+}

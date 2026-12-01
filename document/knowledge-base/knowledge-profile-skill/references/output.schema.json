@@ -1,0 +1,164 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "knowledge-profile-summary/output.schema.json",
+  "title": "知识画像 AI 总结任务输出",
+  "description": "智能体只输出一个符合本结构的 JSON 对象，不输出其他文字。输入中的每个字段都必须在 results 中出现且只出现一次。",
+  "type": "object",
+  "required": [
+    "results",
+    "warnings"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "taskId": {
+      "type": "string"
+    },
+    "inputError": {
+      "type": "string",
+      "description": "仅当输入无法解析或缺少 groups 时出现；此时 results 为空数组。"
+    },
+    "results": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "fieldId",
+          "status",
+          "value",
+          "sources"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "fieldId": {
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "ready",
+              "missing",
+              "conflict",
+              "pending",
+              "error"
+            ],
+            "description": "ready=有依据的内容；missing=正常检索后没有依据（置空）；conflict=多来源说法不一致且无法判断；pending=工具明确返回相关知识仍在学习；error=检索失败，不代表企业没有该信息。"
+          },
+          "value": {
+            "type": "string",
+            "description": "status=ready 时为字段内容，其余状态必须为空字符串。"
+          },
+          "sources": {
+            "type": "array",
+            "description": "status=ready 时至少 1 条；只能引用本次 kb_search 实际返回的文本。",
+            "items": {
+              "$ref": "#/$defs/source"
+            }
+          },
+          "missingParts": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "字段描述要求、但资料中没有找到的部分，如“资料未写交付周期”。"
+          },
+          "candidates": {
+            "type": "array",
+            "description": "仅 status=conflict 时填写，至少 2 个候选值，每个带来源。",
+            "items": {
+              "type": "object",
+              "required": [
+                "value",
+                "sources"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "value": {
+                  "type": "string"
+                },
+                "sources": {
+                  "type": "array",
+                  "minItems": 1,
+                  "items": {
+                    "$ref": "#/$defs/source"
+                  }
+                }
+              }
+            }
+          },
+          "errorCode": {
+            "enum": [
+              "TOOL_UNAVAILABLE",
+              "TOOL_ERROR",
+              "TOOL_TIMEOUT",
+              "RATE_LIMITED",
+              "INVALID_TOOL_ARGS",
+              "BAD_TOOL_RESPONSE",
+              "BUDGET_EXCEEDED"
+            ],
+            "description": "仅 status=error 时填写。"
+          },
+          "note": {
+            "type": "string",
+            "description": "给运营看的一句话说明，如置空、冲突或失败的原因；不超过 60 字。"
+          }
+        }
+      }
+    },
+    "warnings": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "code",
+          "message"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "enum": [
+              "ID_MISSING",
+              "DESCRIPTION_VAGUE",
+              "DESCRIPTION_CONFLICT",
+              "DUPLICATE_FIELD",
+              "DIRECT_FIELD_RECEIVED",
+              "INJECTION_IGNORED",
+              "RESULTS_TRUNCATED",
+              "OUTDATED_SOURCE_SKIPPED",
+              "OTHER_ENTITY_SKIPPED",
+              "SENSITIVE_SKIPPED",
+              "SEMANTIC_DEGRADED"
+            ]
+          },
+          "fieldId": {
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "source": {
+      "type": "object",
+      "required": [
+        "quote"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "ref": {
+          "type": "string",
+          "description": "检索结果条目中明确出现的 ID 类标识，原样抄写；条目中没有就不填，不能用序号或自拼编号代替。"
+        },
+        "title": {
+          "type": "string",
+          "description": "检索结果条目中明确出现的标题或来源名称；没有就不填。"
+        },
+        "quote": {
+          "type": "string",
+          "description": "支持该内容的原文片段，从 kb_search 返回文本中原样摘取，不超过 120 字；会与检索原文比对。"
+        }
+      }
+    }
+  }
+}
