@@ -56,14 +56,16 @@ export function registerProfileSupplement(siteId: string, fieldId: string, asset
   const key = `${siteId}:${fieldId}`;
   profileSupplementAssets[key] = [...new Set([...(profileSupplementAssets[key] || []), ...assetIds])];
 }
-export const PROFILE_GROUPS = ['公司信息', '资质证书', '品牌', '主营业务', '产品与服务优势', '真实客户案例'];
+export const PROFILE_GROUPS = ['公司信息', '资质证书', '品牌', '主营业务', '产品与服务优势', '客户案例'];
+// 页面展示给用户的简短说明，与 document/knowledge-base/knowledge-profile-dev/defaults.json 的 description 一致；
+// 给智能体的详细要求（guide）只在 defaults.json 中维护，页面不展示
 const GROUP_DESCRIPTIONS = [
-  '公司名称、公司介绍、主营行业按门户读取后台“网站信息”；所属行业读取知识资产目录中企业选择的主行业；成立时间、联系电话、咨询邮箱、公司地址在知识库中查找，找不到则置空。',
-  '通过后台接口读取荣誉资质列表，按列表顺序返回前 10 条的名称。',
-  '整理品牌名称、定位、口号和有依据的核心卖点。',
-  '整理主营产品、服务内容与实际应用场景。',
-  '总结产品与服务的核心优势、定制能力及服务地区。',
-  '整理有依据且允许展示的客户案例与合作客户。',
+  '企业的基本信息：名称、介绍、行业、成立时间、联系方式和地址。',
+  '企业取得的资质、认证、专利和荣誉。',
+  '企业自有品牌的名称、定位、口号和卖点。',
+  '企业主要做什么：产品、服务和应用场景。',
+  '产品和服务的优势、可定制的内容和服务覆盖的地区。',
+  '已完成的客户项目和可以公开的合作客户。',
 ];
 export const DEFAULT_PROFILE_GROUPS: ProfileGroup[] = PROFILE_GROUPS.map((title, index) => ({ id: `default_group_${index}`, title, description: GROUP_DESCRIPTIONS[index], custom: false, enabled: true }));
 export const PROFILE_MAINTENANCE_PATHS: Record<string, string> = {
@@ -74,27 +76,27 @@ export const PROFILE_MAINTENANCE_PATHS: Record<string, string> = {
   资质证书: '网站管理 → 内容管理 → 荣誉资质',
 };
 export const FIELD_DEFINITIONS: Pick<ProfileField, 'id' | 'group' | 'label' | 'description'>[] = [
-  { id: 'field_0', group: '公司信息', label: '公司名称', description: '读取后台“网站信息”中的企业正式名称。' },
-  { id: 'field_1', group: '公司信息', label: '公司介绍', description: '读取后台“网站信息”中的公司介绍。' },
-  { id: 'field_2', group: '公司信息', label: '主营行业', description: '读取后台“网站信息”中企业选择的主营行业。' },
-  { id: INDUSTRY_FIELD_ID, group: '公司信息', label: '所属行业', description: '读取企业在知识资产目录“行业知识使用范围”中选择的主行业（一级 / 二级）；企业级设置，各门户相同。未设置时为空。' },
-  { id: 'field_3', group: '公司信息', label: '成立时间', description: '在知识库中查找明确记载的成立日期或年份，找不到则置空，不用发展历程的首条年份推测。' },
-  { id: 'field_19', group: '公司信息', label: '联系电话', description: '在知识库中查找公布的联系电话，优先总部，否则按网点分别列出并保留所属网点；找不到则置空。' },
-  { id: 'field_20', group: '公司信息', label: '咨询邮箱', description: '在知识库中查找明确公布的咨询邮箱及所属网点，不根据域名拼接；找不到则置空。' },
-  { id: 'field_21', group: '公司信息', label: '公司地址', description: '在知识库中查找总部或网点地址，按网点分别列出，不补写门牌号或邮编；找不到则置空。' },
-  { id: CERT_FIELD_ID, group: '资质证书', label: '资质证书', description: `读取后台荣誉资质列表，按列表顺序返回前 ${CERT_LIST_LIMIT} 条的名称。` },
-  { id: 'field_4', group: '品牌', label: '品牌名称', description: '提取本企业实际经营的品牌，不将客户或供应商品牌归给本企业。' },
-  { id: 'field_5', group: '品牌', label: '品牌定位', description: '从品牌资料归纳目标客户和价值定位，不凭产品价格推导品牌档次。' },
-  { id: 'field_6', group: '品牌', label: '品牌口号', description: '提取资料明确给出的正式口号，没有依据时不创作广告语。' },
-  { id: 'field_brand_selling_points', group: '品牌', label: '核心卖点', description: '总结有品牌层面依据的差异化价值，不将单款产品参数泛化为品牌承诺。' },
-  { id: 'field_7', group: '主营业务', label: '主营产品', description: '从企业和产品资料归纳主营品类，不将每个配件或 SKU 都列为主营品类。' },
-  { id: 'field_8', group: '主营业务', label: '服务内容', description: '整理明确提供的服务及适用对象，不将行业惯例写成本企业承诺。' },
-  { id: 'field_9', group: '主营业务', label: '应用场景', description: '从产品、解决方案和案例资料归纳已支持的场景，不扩写未验证用途。' },
-  { id: 'field_10', group: '产品与服务优势', label: '核心优势', description: '归纳产品与服务的特点，并标明适用产品或服务范围。' },
-  { id: 'field_11', group: '产品与服务优势', label: '定制能力', description: '整理明确支持的定制项目及限制，不将单次定制推导为所有规格均可定制。' },
-  { id: 'field_12', group: '产品与服务优势', label: '服务地区', description: '整理明确说明的销售、交付或服务区域，不根据公司地址推测覆盖范围。' },
-  { id: 'field_17', group: '真实客户案例', label: '代表案例', description: '从有授权的真实案例归纳客户背景、交付内容与有依据的成效。' },
-  { id: 'field_18', group: '真实客户案例', label: '合作客户', description: '提取明确存在合作关系且允许展示的客户名称，仅出现名称或 Logo 不代表合作。' },
+  { id: 'field_0', group: '公司信息', label: '公司名称', description: '后台“网站信息”中的企业正式名称。' },
+  { id: 'field_1', group: '公司信息', label: '公司介绍', description: '后台“网站信息”中的公司介绍。' },
+  { id: 'field_2', group: '公司信息', label: '主营行业', description: '后台“网站信息”中填写的主营行业。' },
+  { id: INDUSTRY_FIELD_ID, group: '公司信息', label: '所属行业', description: '在知识资产目录中选择的企业行业，各门户相同。' },
+  { id: 'field_3', group: '公司信息', label: '成立时间', description: '企业成立的年份或日期。' },
+  { id: 'field_19', group: '公司信息', label: '联系电话', description: '对外公布的咨询或业务联系电话。' },
+  { id: 'field_20', group: '公司信息', label: '咨询邮箱', description: '对外公布的咨询邮箱。' },
+  { id: 'field_21', group: '公司信息', label: '公司地址', description: '总部及各网点、工厂的地址。' },
+  { id: CERT_FIELD_ID, group: '资质证书', label: '资质证书', description: '后台荣誉资质列表中的前 10 条名称。' },
+  { id: 'field_4', group: '品牌', label: '品牌名称', description: '企业自有的品牌名称。' },
+  { id: 'field_5', group: '品牌', label: '品牌定位', description: '品牌面向哪些客户、提供什么价值。' },
+  { id: 'field_6', group: '品牌', label: '品牌口号', description: '品牌正式使用的口号或标语。' },
+  { id: 'field_brand_selling_points', group: '品牌', label: '核心卖点', description: '品牌区别于同行的主要卖点。' },
+  { id: 'field_7', group: '主营业务', label: '主营产品', description: '企业主要生产或销售的产品品类。' },
+  { id: 'field_8', group: '主营业务', label: '服务内容', description: '企业为客户提供的服务，如选型、安装、售后、质保。' },
+  { id: 'field_9', group: '主营业务', label: '应用场景', description: '产品和服务适用的行业或使用场景。' },
+  { id: 'field_10', group: '产品与服务优势', label: '核心优势', description: '产品和服务有依据的优势。' },
+  { id: 'field_11', group: '产品与服务优势', label: '定制能力', description: '可以定制的内容和限制条件。' },
+  { id: 'field_12', group: '产品与服务优势', label: '服务地区', description: '销售、交付或服务覆盖的地区。' },
+  { id: 'field_17', group: '客户案例', label: '代表案例', description: '企业完成过的典型客户项目。' },
+  { id: 'field_18', group: '客户案例', label: '合作客户', description: '有合作关系、可以公开的客户名称。' },
 ];
 // DataSlot: 知识画像（首次进入时未生成：字段为空，点击“生成知识画像”后才有内容）
 export const mockKnowledgeProfileData: KnowledgeProfile = {
@@ -251,17 +253,22 @@ export function removeProfileField(profile: KnowledgeProfile, id: string): Knowl
   if (!target?.custom) throw new Error('预设字段不可删除');
   return { ...profile, fields: profile.fields.filter(field => field.id !== id) };
 }
-export function buildProfilePromptContext(profile: KnowledgeProfile, scope: ProfileGenerationScope, fieldId?: string) {
+// 组装知识画像 AI 总结任务（Skill：document/knowledge-base/knowledge-profile-skill，结构见 references/input.schema.json）。
+// task.groups 只放本次要生成的 AI 总结字段：直取字段、本次不覆盖的手动字段、现有画像内容都不放入。
+// 系统默认分组 / 字段由业务服务按 ID 从平台配置（knowledge-profile-dev/defaults.json）附加 guide（给智能体的详细要求，用户不可见）；自定义项没有 guide。
+export function buildProfilePromptContext(profile: KnowledgeProfile, scope: ProfileGenerationScope, fieldId?: string, context?: { companyName?: string; companyAliases?: string[]; industry?: string }) {
+  const targetFieldIds = summaryFieldIds(profile, scope).filter(id => !fieldId || id === fieldId);
+  const targets = new Set(targetFieldIds);
   return {
-    scope,
-    // 直取字段由业务服务通过后台接口同步，不进入画像智能体任务
-    targetFieldIds: summaryFieldIds(profile, scope).filter(id => !fieldId || id === fieldId),
-    // 只组装 AI 总结字段；只有直取字段的分组（资质证书）不进入
-    groups: profile.groups.filter(group => group.custom || profile.fields.some(field => field.group === group.title && !isDirectField(field))).map(group => ({
-      id: group.id, title: group.title, description: group.description, origin: group.custom ? 'custom' : 'preset', enabled: isGroupEnabled(group),
-      fields: profile.fields.filter(field => field.group === group.title && !isDirectField(field))
-        .map(field => ({ id: field.id, title: field.label, description: field.description, origin: field.custom ? 'custom' : 'preset', maintenance: field.manual ? 'manual' : 'system' })),
-    })),
+    targetFieldIds,
+    task: {
+      language: 'zh-CN',
+      ...(context ? { context } : {}),
+      groups: profile.groups
+        .map(group => ({ id: group.id, name: group.title, description: group.description,
+          fields: profile.fields.filter(field => field.group === group.title && targets.has(field.id)).map(field => ({ id: field.id, name: field.label, description: field.description })) }))
+        .filter(group => group.fields.length > 0),
+    },
   };
 }
 export function saveManualProfileField(profile: KnowledgeProfile, id: string, value: string): KnowledgeProfile {

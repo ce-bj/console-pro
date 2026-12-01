@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { Switch } from '@/components/ui/switch';
+import { createId } from '@/lib/utils';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from '@/components/ui/dialog';
 import { mockPortalSites, mockEnterpriseIndustryConfig, industryLabel } from './data';
@@ -22,7 +23,7 @@ const KIND_CLS: Record<ProfileFieldKind, string> = { 直取: 'bg-sky-50 text-sky
 type StatusFilter = 'all' | ProfileFieldStatus;
 const STATUS_FILTER_LABEL: Record<StatusFilter, string> = { all: '全部状态', ready: '可用', missing: '资料不足', pending: '知识学习中', conflict: '来源冲突', error: '读取失败' };
 // 旧链接中的分组名映射到当前分组
-const LEGACY_GROUPS: Record<string, string> = { 品牌信息: '品牌', 荣誉与资质: '资质证书', 案例与客户: '真实客户案例', 联系与咨询: '公司信息', 联系方式与地址: '公司信息' };
+const LEGACY_GROUPS: Record<string, string> = { 品牌信息: '品牌', 荣誉与资质: '资质证书', 案例与客户: '客户案例', 真实客户案例: '客户案例', 联系与咨询: '公司信息', 联系方式与地址: '公司信息' };
 
 // DataSlot: 知识画像（各门户共用；直取字段按门户保存）。未生成时字段为空。
 const mockProfileData = mockKnowledgeProfileData;
@@ -172,8 +173,8 @@ export default function WebsiteKnowledgeProfile() {
     const { kind, id, title, description } = configEditor;
     try {
       const next = kind === 'group'
-        ? operation === 'create' ? addProfileGroup(profile, crypto.randomUUID(), title, description) : editProfileGroup(profile, id!, title, description)
-        : operation === 'create' ? addProfileField(profile, crypto.randomUUID(), activeGroup!.title, title, description) : editProfileField(profile, id!, title, description);
+        ? operation === 'create' ? addProfileGroup(profile, createId('group'), title, description) : editProfileGroup(profile, id!, title, description)
+        : operation === 'create' ? addProfileField(profile, createId('field'), activeGroup!.title, title, description) : editProfileField(profile, id!, title, description);
       updateProfile(next);
       if (kind === 'group') { setGroup(title.trim()); setKindFilter('all'); setStatusFilter('all'); }
       setConfigEditor(null);
